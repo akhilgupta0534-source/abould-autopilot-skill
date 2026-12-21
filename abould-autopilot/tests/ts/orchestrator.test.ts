@@ -363,7 +363,7 @@ test("Board server serves UI, state API, SSE stream, approve and STOP controls",
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(html.includes("Abould Autopilot"));
-    assert.ok(html.includes("All 9 Autonomous Agents"));
+    assert.ok(html.includes("Agent Fleet"));
     assert.ok(html.includes("Skills &amp; MCP"));
     assert.ok(html.includes("All Tasks"));
 

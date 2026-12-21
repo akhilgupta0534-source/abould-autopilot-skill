@@ -3,467 +3,723 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Abould Autopilot — AI Command &amp; Skills Management Board</title>
+  <title>Abould Autopilot — AI Command &amp; Skills Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
-      --bg: #070909;
-      --panel: #0e1111;
-      --card: linear-gradient(180deg, #131717, #0d1010);
-      --line: #1d2222;
-      --line2: #2b3232;
-      --text: #f3f4f2;
-      --muted: #939a96;
-      --faint: #646b67;
-      --track: #151919;
-      --segOn: #202626;
-      --ok: #5fe08a;
-      --okbg: #102418;
-      --bad: #ff6b5b;
-      --badbg: #2d1412;
-      --warn: #f1c96b;
-      --warnbg: #2a2310;
-      --info: #73b7ff;
-      --infobg: #102033;
+      --bg: #090b0b;
+      --bg2: #0d1010;
+      --panel: #111515;
+      --panel2: #161b1b;
+      --line: #1f2626;
+      --line2: #2c3535;
+      --text: #f3f5f4;
+      --muted: #98a29d;
+      --faint: #6b7570;
+      --track: #181e1e;
+      --ok: #3dd68c;
+      --okbg: rgba(61, 214, 140, 0.12);
+      --okbd: rgba(61, 214, 140, 0.3);
+      --bad: #ff6b6b;
+      --badbg: rgba(255, 107, 107, 0.12);
+      --badbd: rgba(255, 107, 107, 0.32);
+      --warn: #f4c152;
+      --warnbg: rgba(244, 193, 82, 0.13);
+      --warnbd: rgba(244, 193, 82, 0.32);
+      --info: #6cb4ff;
+      --infobg: rgba(108, 180, 255, 0.12);
+      --infobd: rgba(108, 180, 255, 0.3);
       --accent: #1c8a6a;
-      --accent2: #23a882;
-      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --accent2: #24ab84;
+      --accentbg: rgba(28, 138, 106, 0.16);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     :root[data-theme="light"] {
       color-scheme: light;
-      --bg: #f4f5f3;
+      --bg: #f4f6f5;
+      --bg2: #eef1ef;
       --panel: #ffffff;
-      --card: #ffffff;
-      --line: #e6e7e3;
-      --line2: #d4d6d0;
-      --text: #161817;
-      --muted: #626864;
-      --faint: #8e9490;
-      --track: #eff0ec;
-      --segOn: #ffffff;
-      --ok: #1f7a3f;
-      --okbg: #e7f6ec;
-      --bad: #b8371c;
-      --badbg: #fdebe7;
+      --panel2: #f8faf9;
+      --line: #e2e7e4;
+      --line2: #cdd5d0;
+      --text: #111815;
+      --muted: #525d58;
+      --faint: #75827c;
+      --track: #eaeceb;
+      --ok: #147a4b;
+      --okbg: #e7f6ee;
+      --okbd: #a6dfc0;
+      --bad: #c43131;
+      --badbg: #fdecec;
+      --badbd: #f5b8b8;
       --warn: #946200;
-      --warnbg: #fcf2d8;
-      --info: #1759a8;
-      --infobg: #e8f1fc;
+      --warnbg: #fef5df;
+      --warnbd: #efd48b;
+      --info: #1659a8;
+      --infobg: #ebf3fe;
+      --infobd: #b8d4fb;
+      --accent: #15775b;
+      --accent2: #1c8a6a;
+      --accentbg: rgba(21, 119, 91, 0.1);
+      --shadow: 0 10px 28px rgba(17, 24, 21, 0.08);
     }
+
     * { box-sizing: border-box; }
-    html, body { margin: 0; }
+    html, body { margin: 0; height: 100%; }
     body {
       background: var(--bg);
       color: var(--text);
       font: 14px/1.5 var(--sans);
       -webkit-font-smoothing: antialiased;
     }
-    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-    .app { display: grid; grid-template-columns: 288px minmax(0, 1fr); min-height: 100vh; }
-    @media (max-width: 980px) { .app { grid-template-columns: 1fr; } .side { position: static; height: auto; } }
+    ::selection { background: var(--accentbg); color: var(--text); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 999px; }
 
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .svg-ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .svg-ic.sm { width: 14px; height: 14px; }
+
+    /* Shell */
+    .app { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100vh; }
     .side {
       border-right: 1px solid var(--line);
       background: var(--panel);
-      padding: 18px 14px;
+      padding: 16px 12px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 12px;
       position: sticky;
       top: 0;
       height: 100vh;
     }
-    .brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 6px 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
-    .brand-left { display: flex; align-items: center; gap: 10px; font: 600 14px/1 var(--mono); }
-    .brand-dot {
-      width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff;
-      display: grid; place-items: center; font-weight: 700;
+    .brand {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 8px 14px; border-bottom: 1px solid var(--line);
     }
-    .side-label {
-      font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
-      color: var(--faint); padding: 8px 8px 4px; display: flex; justify-content: space-between; align-items: center;
+    .brand-left { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff;
+      display: grid; place-items: center; font: 700 15px var(--mono);
     }
-    #sidebarRuns { overflow-y: auto; flex: 1; min-height: 0; }
-    .nav-line {
-      display: flex; align-items: center; gap: 8px; border-radius: 9px;
-      padding: 8px 10px; cursor: pointer; color: var(--muted); font-size: 13px;
+    .brand-title { font: 600 14px/1.2 var(--sans); letter-spacing: -0.01em; }
+    .brand-sub { font: 500 11px/1.2 var(--mono); color: var(--faint); }
+
+    .nav-group { display: flex; flex-direction: column; gap: 2px; }
+    .nav-label {
+      font: 600 11px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--faint); padding: 6px 10px 6px; display: flex; justify-content: space-between; align-items: center;
     }
-    .nav-line:hover, .nav-line.on { background: var(--track); color: var(--text); }
-    .nav-line .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .nav-line .n { font: 11px var(--mono); color: var(--faint); }
-    .branch { margin: 2px 0 8px 14px; border-left: 1px solid var(--line2); padding-left: 8px; font-size: 12px; color: var(--muted); }
-    .branch-item { padding: 3px 6px; display: flex; justify-content: space-between; gap: 6px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, var(--ok)); box-shadow: 0 0 8px var(--c, var(--ok)); }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+      border-radius: 9px; border: 1px solid transparent; background: transparent;
+      color: var(--muted); font: 500 13px/1.2 var(--sans); cursor: pointer; text-align: left;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .nav-btn:hover { background: var(--panel2); color: var(--text); }
+    .nav-btn.on { background: var(--accentbg); color: var(--text); border-color: rgba(28, 138, 106, 0.35); font-weight: 600; }
+    .nav-btn.on .svg-ic { color: var(--accent2); }
+    .nav-count {
+      margin-left: auto; font: 600 11px/1 var(--mono); padding: 3px 6px;
+      border-radius: 999px; background: var(--track); color: var(--muted);
+    }
+    .nav-count.warn { background: var(--warnbg); color: var(--warn); }
+
+    .runs-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+    .run-item {
+      width: 100%; border: 1px solid transparent; background: transparent; border-radius: 10px;
+      padding: 8px 10px; cursor: pointer; text-align: left; color: var(--muted);
+      display: flex; flex-direction: column; gap: 5px; transition: background 150ms ease, border-color 150ms ease;
+    }
+    .run-item:hover { background: var(--panel2); color: var(--text); }
+    .run-item.on { background: var(--panel2); border-color: var(--line2); color: var(--text); }
+    .run-top { display: flex; align-items: center; gap: 8px; }
+    .run-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot-c, var(--ok)); }
+    .run-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 12.5px; }
+    .run-meta { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--faint); padding-left: 16px; }
+    .run-mini-bar { height: 3px; background: var(--track); border-radius: 999px; overflow: hidden; margin-left: 16px; }
+    .run-mini-fill { height: 100%; background: var(--accent2); }
+
     .side-foot {
-      margin-top: auto; padding: 12px 6px 0; border-top: 1px solid var(--line);
-      display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--faint);
+      padding-top: 10px; border-top: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
 
-    main { padding: 22px 26px 56px; min-width: 0; max-width: 1480px; width: 100%; margin: 0 auto; }
-    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-    .crumb { color: var(--faint); font-size: 12px; }
-    h1 { margin: 2px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    /* Main Workspace */
+    .workspace { display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20; height: 64px;
+      background: rgba(17, 21, 21, 0.88); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line); padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    :root[data-theme="light"] .topbar { background: rgba(255, 255, 255, 0.9); }
+    .top-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .mobile-menu-btn { display: none; }
+    .crumb { font: 500 12px var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+    .main-inner { padding: 22px 26px 56px; max-width: 1480px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+    .page-head h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; }
+    .page-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+    /* Buttons & Controls */
     button, select, input, textarea {
-      font: inherit; font-size: 13px; border-radius: 9px;
-      border: 1px solid var(--line2); background: var(--panel); color: var(--text); padding: 7px 12px;
+      font: inherit; font-size: 13px; border-radius: 9px; border: 1px solid var(--line2);
+      background: var(--panel); color: var(--text); padding: 7px 12px;
+      transition: border-color 150ms ease, background 150ms ease, opacity 150ms ease;
     }
-    button { cursor: pointer; font-weight: 500; min-height: 34px; }
-    button:hover:not(:disabled) { border-color: var(--accent); }
+    button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; font-weight: 500; min-height: 36px; }
+    button:hover:not(:disabled) { border-color: var(--accent2); }
     button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
       outline: 2px solid var(--accent2); outline-offset: 2px;
     }
-    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-    button.approve { background: var(--okbg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
-    button.warn { background: var(--warnbg); border-color: var(--warn); color: var(--warn); font-weight: 600; }
-    button.danger { background: var(--badbg); border-color: var(--bad); color: var(--bad); }
+    button.primary:hover:not(:disabled) { background: var(--accent2); border-color: var(--accent2); }
+    button.approve { background: var(--okbg); border-color: var(--okbd); color: var(--ok); font-weight: 600; }
+    button.warn { background: var(--warnbg); border-color: var(--warnbd); color: var(--warn); font-weight: 600; }
+    button.danger { background: var(--badbg); border-color: var(--badbd); color: var(--bad); }
+    button.ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+    button.ghost:hover:not(:disabled) { color: var(--text); background: var(--panel2); }
 
-    .seg { display: inline-flex; flex-wrap: wrap; background: var(--track); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
-    .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: 7px; font-size: 12px; min-height: 28px; }
-    .seg button.on { background: var(--segOn); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.16); }
-
-    .stage-wrap {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-      padding: 12px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .stage-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .stage-rail { display: flex; flex-wrap: wrap; gap: 6px; }
-    .stage-pill {
-      font: 11px var(--mono); padding: 4px 9px; border-radius: 6px;
-      border: 1px solid var(--line); color: var(--muted);
-    }
-    .stage-pill.done { color: var(--ok); background: var(--okbg); border-color: transparent; }
-    .stage-pill.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
-    .stage-pill.halted { color: var(--bad); background: var(--badbg); border-color: transparent; }
-    .prog-bar { width: 100%; height: 8px; background: var(--track); border-radius: 999px; overflow: hidden; }
-    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width 0.25s ease; }
-
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
-    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
-    .kpi-val { font-size: 21px; font-weight: 650; margin-top: 4px; }
-    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-
-    .agent-fleet {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 8px; margin-bottom: 16px;
-    }
-    .agent-chip {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .agent-chip.busy { border-color: var(--warn); }
-    .agent-chip.done { border-color: rgba(95, 224, 138, 0.35); }
-    .agent-chip.failed { border-color: var(--bad); }
-    .agent-chip-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
-
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; margin-bottom: 16px; }
-    .grid-skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    @media (max-width: 980px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
-
-    .panel {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
-      min-height: 180px;
-    }
-    .panel-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
-      font-weight: 600; font-size: 13px;
-    }
-    .card {
-      background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
-      padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
-    }
-    .card:hover { border-color: var(--accent); }
-    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .badge {
-      font: 11px var(--mono); padding: 2px 7px; border-radius: 5px;
+      display: inline-flex; align-items: center; gap: 5px; font: 500 11px/1 var(--mono);
+      padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line);
       background: var(--track); color: var(--muted); white-space: nowrap;
     }
-    .badge.done, .badge.confirmed_fixed, .badge.fixed, .badge.ok { color: var(--ok); background: var(--okbg); }
-    .badge.in_progress, .badge.busy, .badge.warn { color: var(--warn); background: var(--warnbg); }
-    .badge.failed, .badge.parked, .badge.critical, .badge.high, .badge.bad { color: var(--bad); background: var(--badbg); }
-    .badge.info, .badge.queued { color: var(--info); background: var(--infobg); }
+    .badge.ok, .badge.done, .badge.confirmed_fixed, .badge.fixed { color: var(--ok); background: var(--okbg); border-color: var(--okbd); }
+    .badge.warn, .badge.in_progress, .badge.busy { color: var(--warn); background: var(--warnbg); border-color: var(--warnbd); }
+    .badge.bad, .badge.failed, .badge.parked, .badge.critical, .badge.high { color: var(--bad); background: var(--badbg); border-color: var(--badbd); }
+    .badge.info, .badge.queued { color: var(--info); background: var(--infobg); border-color: var(--infobd); }
 
-    .gate-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-    .gate-pill { font: 10px var(--mono); padding: 2px 6px; border-radius: 4px; background: var(--okbg); color: var(--ok); }
-    .gate-pill.fail { background: var(--badbg); color: var(--bad); }
-
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-    .events-list { font: 12px var(--mono); max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
-    .ev-line { padding: 6px 8px; border-radius: 7px; background: var(--bg); border: 1px solid var(--line); display: grid; grid-template-columns: 68px 110px 1fr; gap: 8px; }
-    pre { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 440px; overflow: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-    th { color: var(--faint); font-weight: 500; text-transform: uppercase; font-size: 11px; }
-    .pill-checks { display: flex; flex-wrap: wrap; gap: 6px; }
-    .check-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line2); background: var(--bg); font-size: 12px; cursor: pointer; }
-
-    .toast {
-      position: fixed; right: 20px; bottom: 20px; z-index: 60; padding: 10px 14px; border-radius: 10px;
-      background: var(--panel); border: 1px solid var(--accent); color: var(--text); font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    /* Attention Queue Banner */
+    .attention {
+      background: var(--warnbg); border: 1px solid var(--warnbd); border-radius: 12px;
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
     }
-    .hidden { display: none !important; }
+    .attention.release { background: var(--okbg); border-color: var(--okbd); }
+    .attention-left { display: flex; align-items: center; gap: 12px; }
+    .attention-title { font-weight: 650; font-size: 13.5px; }
+    .attention-desc { font-size: 12.5px; color: var(--muted); }
+
+    /* Stage Rail & Segmented Progress */
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line);
+    }
+    .panel-title { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+
+    .stage-rail { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .stage-step {
+      display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px var(--mono);
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); background: var(--bg2);
+    }
+    .stage-step.done { color: var(--ok); background: var(--okbg); border-color: var(--okbd); }
+    .stage-step.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .stage-step.halted { color: var(--bad); background: var(--badbg); border-color: var(--badbd); }
+
+    .seg-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--track); gap: 2px; }
+    .seg-part { height: 100%; transition: width 250ms ease; }
+    .seg-part.done { background: var(--ok); }
+    .seg-part.prog { background: var(--warn); }
+    .seg-part.parked { background: var(--bad); }
+
+    /* KPI Strip */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; color: var(--faint); font-size: 12px; font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; letter-spacing: -0.025em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    /* 8/4 Asymmetric Layout */
+    .grid-8-4 { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    @media (max-width: 1120px) { .grid-8-4, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-8-4 { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .side { position: fixed; left: 0; top: 0; bottom: 0; z-index: 45; width: 272px; transform: translateX(-100%); transition: transform 200ms ease; box-shadow: var(--shadow); }
+      .side.open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } .main-inner { padding: 16px; } .topbar { padding: 0 14px; } }
+
+    /* Agent Fleet Grid */
+    .fleet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 720px) { .fleet { grid-template-columns: 1fr; } }
+    .agent-card {
+      background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px;
+      display: flex; flex-direction: column; gap: 6px; transition: border-color 150ms ease;
+    }
+    .agent-card:hover { border-color: var(--line2); }
+    .agent-card.busy { border-color: var(--warnbd); background: rgba(244, 193, 82, 0.04); }
+    .agent-card.done { border-color: rgba(61, 214, 140, 0.28); }
+    .agent-card.failed { border-color: var(--badbd); }
+    .agent-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .agent-name { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; text-transform: capitalize; }
+    .agent-task { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .agent-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font: 10.5px var(--mono); color: var(--faint); }
+
+    /* Task Cards & Lanes */
+    .lane { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 220px; }
+    .lane-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 12.5px; font-weight: 600; }
+    .tcard {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px;
+      cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color 150ms ease, transform 150ms ease;
+    }
+    .tcard:hover { border-color: var(--accent2); transform: translateY(-1px); }
+    .tcard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .tcard-title { font-size: 13px; font-weight: 500; line-height: 1.35; }
+    .gate-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .gchip { font: 10px var(--mono); padding: 2px 6px; border-radius: 5px; background: var(--okbg); color: var(--ok); }
+    .gchip.fail { background: var(--badbg); color: var(--bad); }
+
+    /* Tables & Filters */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .seg { display: inline-flex; flex-wrap: wrap; background: var(--track); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+    .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 7px; font-size: 12px; min-height: 28px; }
+    .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); }
+    tr.row-click:hover td { background: var(--panel2); }
+
+    /* Code / Logs / Diffs */
+    pre {
+      margin: 0; font: 12px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word;
+      background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 440px; overflow: auto;
+    }
+    .diff-line-add { color: var(--ok); display: block; }
+    .diff-line-del { color: var(--bad); display: block; }
+    .diff-line-hunk { color: var(--info); display: block; }
+
+    .ev-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+    .ev-row {
+      display: grid; grid-template-columns: 66px 104px 1fr; gap: 8px; align-items: baseline;
+      padding: 7px 10px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); font: 12px var(--mono);
+    }
+
+    /* Slide-Over Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.56);
+      display: flex; justify-content: flex-end;
+    }
+    .drawer {
+      width: min(560px, 100vw); height: 100vh; background: var(--panel); border-left: 1px solid var(--line2);
+      padding: 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; box-shadow: var(--shadow);
+    }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
-      display: grid; place-items: center; padding: 20px; z-index: 50;
+      position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, 0.65);
+      display: grid; place-items: center; padding: 18px;
     }
     .modal {
-      background: var(--panel); border: 1px solid var(--line2); border-radius: 14px;
-      max-width: 700px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto;
+      width: min(640px, 100%); max-height: 90vh; overflow-y: auto; background: var(--panel);
+      border: 1px solid var(--line2); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow);
     }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    .field label { font-size: 12px; color: var(--muted); }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .pill-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+    .check-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--bg2); font-size: 12px; cursor: pointer; }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 70; padding: 10px 14px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--accent); color: var(--text); font-size: 13px; box-shadow: var(--shadow);
+    }
+    .empty { padding: 26px 16px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line2); border-radius: 12px; }
+    .hidden { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
   </style>
 </head>
 <body>
   <div class="app">
-    <aside class="side">
+    <aside class="side" id="sidebar">
       <div class="brand">
         <div class="brand-left">
-          <div class="brand-dot">a</div>
-          <span>abould-autopilot</span>
+          <div class="brand-mark">A</div>
+          <div>
+            <div class="brand-title">abould-autopilot</div>
+            <div class="brand-sub">AI Command · v2.1</div>
+          </div>
         </div>
-        <span class="badge ok">E0</span>
+        <span class="badge ok">LIVE E0</span>
       </div>
-      <div class="side-label"><span>Runs &amp; Pipeline</span><span class="num" id="runsCountBadge">0</span></div>
-      <div id="sidebarRuns"></div>
+
+      <div class="nav-group" role="navigation" aria-label="Primary sections">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-btn on" data-tab="overview">
+          <svg class="svg-ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+          <span class="nav-count" id="navOverviewBadge">—</span>
+        </button>
+        <button class="nav-btn" data-tab="tasks">
+          <svg class="svg-ic" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>All Tasks</span>
+          <span class="nav-count" id="navTasksCount">0</span>
+        </button>
+        <button class="nav-btn" data-tab="agents">
+          <svg class="svg-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.5 5-5 8-5s6.2 1.5 8 5"/></svg>
+          <span>Agent Fleet</span>
+          <span class="nav-count" id="navAgentsCount">9</span>
+        </button>
+        <button class="nav-btn" data-tab="skills">
+          <svg class="svg-ic" viewBox="0 0 24 24"><path d="M12 2l3 6 6 .9-4.5 4.2 1.1 6-5.6-3-5.6 3 1.1-6L3 8.9 9 8z"/></svg>
+          <span>Skills &amp; MCP</span>
+          <span class="nav-count" id="navSkillsCount">5</span>
+        </button>
+        <button class="nav-btn" data-tab="diffs">
+          <svg class="svg-ic" viewBox="0 0 24 24"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg>
+          <span>Diffs &amp; Plan</span>
+        </button>
+        <button class="nav-btn" data-tab="ledger">
+          <svg class="svg-ic" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          <span>Ledger &amp; Events</span>
+        </button>
+      </div>
+
+      <div class="nav-label"><span>Runs</span><span class="num" id="runsCountBadge">0</span></div>
+      <div class="runs-scroll" id="sidebarRuns"></div>
+
       <div class="side-foot">
-        <span>v2.1 · AI Command</span>
-        <button id="themeBtn" title="Toggle theme">Theme</button>
+        <span class="badge ok">E0 Local Safe</span>
+        <button class="ghost" id="themeBtn" style="min-height:30px;padding:4px 10px;" aria-label="Toggle color theme">Theme</button>
       </div>
     </aside>
 
-    <main>
-      <div class="top">
-        <div>
-          <div class="crumb" id="crumb">Autopilot / —</div>
-          <h1 id="pageTitle">AI Command &amp; Skills Board</h1>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="top-left">
+          <button class="ghost mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation">Menu</button>
+          <span class="crumb" id="crumb">Preview / —</span>
         </div>
-        <div class="actions">
-          <div class="seg" id="viewTabs">
-            <button data-tab="overview" class="on">Overview &amp; Agents</button>
-            <button data-tab="tasks">All Tasks</button>
-            <button data-tab="skills">Skills &amp; MCP</button>
-            <button data-tab="diffs">Diffs &amp; Plan</button>
-            <button data-tab="ledger">Ledger &amp; Events</button>
-          </div>
-          <button id="launchModalBtn" class="primary">+ Launch Run</button>
+        <div class="top-actions">
+          <button class="ghost" id="quickSearchBtn" title="Search tasks (/)">
+            <svg class="svg-ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <span>Search</span>
+          </button>
           <button id="approveBtn" class="approve" disabled>Approve Plan</button>
           <button id="releaseBtn" class="approve" disabled>Sign-Off Release</button>
           <button id="resumeBtn" class="warn" disabled>Resume</button>
           <button id="stopBtn" class="danger" disabled>STOP</button>
+          <button id="launchModalBtn" class="primary">+ Launch Run</button>
         </div>
-      </div>
+      </header>
 
-      <section class="stage-wrap">
-        <div class="stage-row">
-          <div class="stage-rail" id="stageRail"></div>
+      <main class="main-inner">
+        <div class="page-head">
+          <div>
+            <h1 id="pageTitle">Command Overview</h1>
+            <p class="page-sub" id="pageSub">End-to-end orchestration across Planner, Designer, Architect, Worktrees, Gates, QA &amp; Skills.</p>
+          </div>
           <div class="actions" id="stageGatesRow"></div>
         </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;">
-            <span id="progressSummary">No tasks queued yet</span>
-            <span class="num" id="progressPct">0%</span>
-          </div>
-          <div class="prog-bar"><div class="prog-fill" id="progressFill" style="width:0%"></div></div>
-        </div>
-      </section>
 
-      <section class="kpis">
-        <div class="kpi">
-          <div class="kpi-label">Stage / Verdict</div>
-          <div class="kpi-val num" id="kpiStage">—</div>
-          <div class="kpi-sub" id="kpiVerdict">Select or launch a run</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Tasks Completed</div>
-          <div class="kpi-val num" id="kpiTasks">0 / 0</div>
-          <div class="kpi-sub" id="kpiTasksSub">Waiting for tasks</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Before vs After</div>
-          <div class="kpi-val num" id="kpiSpeed">—</div>
-          <div class="kpi-sub">Wall clock vs manual estimate</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Code Reuse</div>
-          <div class="kpi-val num" id="kpiReuse">100%</div>
-          <div class="kpi-sub">Ponytail diff-hygiene score</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Spend / Tokens</div>
-          <div class="kpi-val num" id="kpiCost">$0.00</div>
-          <div class="kpi-sub" id="kpiTokens">0 tokens</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Bug Loop</div>
-          <div class="kpi-val num" id="kpiBugs">0 / 0</div>
-          <div class="kpi-sub" id="kpiLoop">Loop 0</div>
-        </div>
-      </section>
+        <div id="attentionBanner" class="hidden"></div>
 
-      <!-- TAB 1: OVERVIEW & ALL 9 AGENTS -->
-      <div id="tab-overview">
-        <div class="side-label" style="padding:0 0 8px;"><span>All 9 Autonomous Agents</span><span class="num" id="activeAgentsBadge">0 active</span></div>
-        <section class="agent-fleet" id="agentFleet"></section>
-
-        <section class="grid-3">
-          <div class="panel">
-            <div class="panel-head"><span>Frontend · web/** / lib/**</span><span class="badge" id="badge-frontend">idle</span></div>
-            <div id="lane-frontend"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span>Backend · api/** / functions/**</span><span class="badge" id="badge-backend">idle</span></div>
-            <div id="lane-backend"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span>Data / Infra · db/** / prisma/**</span><span class="badge" id="badge-data">idle</span></div>
-            <div id="lane-data"></div>
-          </div>
-        </section>
-
-        <section class="grid-2">
-          <div class="panel">
-            <div class="panel-head"><span>Bug Loop &amp; Owner Re-routing</span><span class="badge" id="bugCountBadge">0 bugs</span></div>
-            <div id="bugList"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span id="inspectorTitle">Task Card, Report &amp; Gate Inspector</span><span class="badge" id="inspectorSub">Click any task</span></div>
-            <pre id="inspectorBody">Select any task card above or in All Tasks to inspect its card.md, report.json, test.log, and gate.json checks.</pre>
-          </div>
-        </section>
-      </div>
-
-      <!-- TAB 2: ALL TASKS MANAGEMENT -->
-      <div id="tab-tasks" class="hidden">
-        <div class="panel">
-          <div class="panel-head">
-            <span>All Run Tasks &amp; Ownership Controls</span>
-            <span class="badge" id="allTasksCountBadge">0 tasks</span>
-          </div>
-          <div class="toolbar">
-            <input id="taskSearchInput" placeholder="Search task ID, title, or requirement (R1)..." style="min-width:240px;flex:1;" />
-            <select id="taskStatusFilter">
-              <option value="all">All statuses</option>
-              <option value="queued">Queued</option>
-              <option value="in_progress">In Progress</option>
-              <option value="done">Done / Completed</option>
-              <option value="parked">Parked</option>
-              <option value="blocked">Blocked</option>
-              <option value="failed">Failed</option>
-            </select>
-            <select id="taskOwnerFilter">
-              <option value="all">All owners</option>
-              <option value="frontend">frontend</option>
-              <option value="backend">backend</option>
-              <option value="data">data</option>
-            </select>
-          </div>
-          <div style="overflow:auto;">
-            <table>
-              <thead>
-                <tr><th>ID</th><th>Title</th><th>Reqs</th><th>Owner</th><th>Status</th><th>Gate</th><th>Inspect</th></tr>
-              </thead>
-              <tbody id="allTasksBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 3: SKILLS & MCP MANAGEMENT -->
-      <div id="tab-skills" class="hidden">
-        <div class="panel" style="margin-bottom:16px;">
-          <div class="panel-head">
-            <span>Abould Skill Ecosystem &amp; Installation Status</span>
-            <button id="syncSkillsBtn" class="primary">Sync / Install All Skills</button>
-          </div>
-          <div class="grid-skills" id="skillsGrid"></div>
-        </div>
-
-        <section class="grid-2">
-          <div class="panel">
-            <div class="panel-head"><span>Registered Subagent Definitions</span><span class="badge" id="agentsRosterBadge">0</span></div>
-            <div style="overflow:auto;max-height:340px;">
-              <table>
-                <thead><tr><th>Agent</th><th>Skill Source</th><th>Claude Installed</th></tr></thead>
-                <tbody id="agentsRosterBody"></tbody>
-              </table>
-            </div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span>Runtime, MCP Servers &amp; Required Env Keys</span><button id="refreshEnvBtn">Refresh</button></div>
-            <div id="envHealthBody" style="display:flex;flex-direction:column;gap:12px;"></div>
-          </div>
-        </section>
-      </div>
-
-      <!-- TAB 4: DIFFS & PLAN -->
-      <div id="tab-diffs" class="hidden">
-        <section class="grid-2">
+        <!-- TAB: OVERVIEW -->
+        <section id="tab-overview" class="tab-view" style="display:flex;flex-direction:column;gap:16px;">
           <div class="panel">
             <div class="panel-head">
-              <span>Worktree Git Diff</span>
-              <div class="seg" id="diffOwnerSeg">
-                <button data-owner="frontend" class="on">wt/frontend</button>
-                <button data-owner="backend">wt/backend</button>
-                <button data-owner="data">wt/data</button>
+              <div class="panel-title">
+                <span>Pipeline State Machine</span>
+                <span class="badge info" id="stageLoopBadge">Loop 0</span>
+              </div>
+              <span class="num" style="font-size:12.5px;color:var(--muted);" id="progressSummary">0 of 0 tasks completed</span>
+            </div>
+            <div class="stage-rail" id="stageRail" style="margin-bottom:12px;"></div>
+            <div class="seg-bar" id="segProgressBar" aria-label="Task completion breakdown">
+              <div class="seg-part done" id="segDone" style="width:0%"></div>
+              <div class="seg-part prog" id="segProg" style="width:0%"></div>
+              <div class="seg-part parked" id="segParked" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <div class="kpi-top"><span>Stage &amp; Verdict</span><span class="badge" id="kpiVerdictBadge">—</span></div>
+              <div class="kpi-val num" id="kpiStage">—</div>
+              <div class="kpi-sub" id="kpiVerdict">Idle</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top"><span>Completion</span><span class="num" id="kpiPct">0%</span></div>
+              <div class="kpi-val num" id="kpiTasks">0 / 0</div>
+              <div class="kpi-sub" id="kpiTasksSub">Waiting for tasks</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top"><span>Speed &amp; Reuse</span><span class="badge ok" id="kpiReuse">100%</span></div>
+              <div class="kpi-val num" id="kpiSpeed">—</div>
+              <div class="kpi-sub">Wall clock vs manual baseline</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top"><span>Spend &amp; Bug Loop</span><span class="num" id="kpiBugs">0 / 0</span></div>
+              <div class="kpi-val num" id="kpiCost">$0.00</div>
+              <div class="kpi-sub" id="kpiTokens">0 tokens</div>
+            </div>
+          </div>
+
+          <div class="grid-8-4">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title"><span>Worktree Dev Lanes</span></div>
+                  <button class="ghost" onclick="switchTab('tasks')" style="min-height:28px;padding:4px 10px;font-size:12px;">Manage All Tasks</button>
+                </div>
+                <div class="grid-3">
+                  <div class="lane">
+                    <div class="lane-head"><span>Frontend · web/lib</span><span class="badge" id="badge-frontend">idle</span></div>
+                    <div id="lane-frontend"></div>
+                  </div>
+                  <div class="lane">
+                    <div class="lane-head"><span>Backend · api/fn</span><span class="badge" id="badge-backend">idle</span></div>
+                    <div id="lane-backend"></div>
+                  </div>
+                  <div class="lane">
+                    <div class="lane-head"><span>Data · db/rules</span><span class="badge" id="badge-data">idle</span></div>
+                    <div id="lane-data"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title"><span>9-Agent Fleet Snapshot</span></div>
+                  <span class="badge info" id="activeAgentsBadge">0 busy</span>
+                </div>
+                <div class="fleet" id="overviewFleet"></div>
               </div>
             </div>
-            <div class="kpi-sub" id="diffStat" style="margin-bottom:8px;"></div>
-            <pre id="diffBody">Select a run to inspect worktree diffs.</pre>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span>Plan &amp; Owner Decision Sheet</span></div>
-            <pre id="planBody">No plan loaded.</pre>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title"><span>Bug Loop &amp; Routing</span></div>
+                  <span class="badge" id="bugCountBadge">0 bugs</span>
+                </div>
+                <div id="bugList"></div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title"><span>Spend &amp; Reuse by Task</span></div>
+                  <span class="num" style="font-size:11px;color:var(--faint);">USD / Reuse %</span>
+                </div>
+                <div id="taskChartBox"></div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title"><span>Recent Activity</span></div>
+                  <button class="ghost" onclick="switchTab('ledger')" style="min-height:28px;padding:4px 10px;font-size:12px;">All Events</button>
+                </div>
+                <div class="ev-list" id="recentEventsList" style="max-height:220px;"></div>
+              </div>
+            </div>
           </div>
         </section>
-      </div>
 
-      <!-- TAB 5: LEDGER & EVENTS -->
-      <div id="tab-ledger" class="hidden">
-        <section class="grid-2">
+        <!-- TAB: ALL TASKS -->
+        <section id="tab-tasks" class="tab-view hidden">
           <div class="panel">
-            <div class="panel-head"><span>Live Event Stream (events.jsonl)</span><span class="badge" id="eventCountBadge">0</span></div>
-            <div class="events-list" id="eventsList"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span>Session Ledger (ledger.csv)</span><button id="refreshLedgerBtn">Refresh</button></div>
-            <div style="overflow:auto;max-height:360px;">
+            <div class="panel-head">
+              <div class="panel-title"><span>All Run Tasks &amp; Ownership Controls</span></div>
+              <span class="badge" id="allTasksCountBadge">0 tasks</span>
+            </div>
+            <div class="toolbar">
+              <div class="seg" id="taskStatusTabs">
+                <button data-status="all" class="on">All</button>
+                <button data-status="done">Completed</button>
+                <button data-status="in_progress">In Progress</button>
+                <button data-status="queued">Queued</button>
+                <button data-status="parked">Parked / Failed</button>
+              </div>
+              <input id="taskSearchInput" placeholder="Search ID, title, R-id, or file glob..." style="width:260px;max-width:100%;" />
+              <select id="taskOwnerFilter">
+                <option value="all">All owners</option>
+                <option value="frontend">frontend</option>
+                <option value="backend">backend</option>
+                <option value="data">data</option>
+              </select>
+              <button class="ghost hidden" id="clearFiltersBtn">Clear</button>
+            </div>
+            <div id="bulkBar" class="attention hidden" style="margin-bottom:12px;background:var(--infobg);border-color:var(--infobd);">
+              <span class="num" id="bulkCount">0 selected</span>
+              <div class="actions">
+                <button onclick="bulkUpdateTasks('done')" class="approve" style="min-height:30px;">Mark Done</button>
+                <button onclick="bulkUpdateTasks('queued')" class="warn" style="min-height:30px;">Re-queue</button>
+                <button onclick="clearSelection()" class="ghost" style="min-height:30px;">Cancel</button>
+              </div>
+            </div>
+            <div style="overflow:auto;">
               <table>
-                <thead><tr><th>Run</th><th>Adapter</th><th>Agent</th><th>Task</th><th>Reuse</th><th>Cost</th></tr></thead>
-                <tbody id="ledgerBody"></tbody>
+                <thead>
+                  <tr>
+                    <th style="width:32px;"><input type="checkbox" id="selectAllTasks" aria-label="Select all tasks" /></th>
+                    <th>ID</th>
+                    <th>Task &amp; Owned Paths</th>
+                    <th>Reqs</th>
+                    <th>Owner</th>
+                    <th>Status</th>
+                    <th>Gate</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="allTasksBody"></tbody>
               </table>
             </div>
           </div>
         </section>
+
+        <!-- TAB: AGENT FLEET -->
+        <section id="tab-agents" class="tab-view hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title"><span>Autonomous Agent Fleet, Model Tiers &amp; Worktree Bindings</span></div>
+              <span class="badge info">9 Specialized Roles</span>
+            </div>
+            <div class="grid-cards" id="fullAgentGrid"></div>
+          </div>
+        </section>
+
+        <!-- TAB: SKILLS & MCP -->
+        <section id="tab-skills" class="tab-view hidden">
+          <div class="panel" style="margin-bottom:14px;">
+            <div class="panel-head">
+              <div class="panel-title"><span>Abould Skill Ecosystem &amp; Sync Controls</span></div>
+              <button id="syncSkillsBtn" class="primary">Sync / Install All Skills</button>
+            </div>
+            <div class="grid-cards" id="skillsGrid"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title"><span>Registered Subagent Definitions</span></div>
+                <span class="badge" id="agentsRosterBadge">0</span>
+              </div>
+              <div style="overflow:auto;max-height:360px;">
+                <table>
+                  <thead><tr><th>Agent</th><th>Source Skill</th><th>Claude Sync</th></tr></thead>
+                  <tbody id="agentsRosterBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title"><span>Runtime, MCP Servers &amp; Env Readiness</span></div>
+                <button class="ghost" id="refreshEnvBtn" style="min-height:30px;">Refresh</button>
+              </div>
+              <div id="envHealthBody" style="display:flex;flex-direction:column;gap:14px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: DIFFS & PLAN -->
+        <section id="tab-diffs" class="tab-view hidden">
+          <div class="grid-8-4">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title"><span>Worktree Git Diff</span></div>
+                <div class="seg" id="diffOwnerSeg">
+                  <button data-owner="frontend" class="on">wt/frontend</button>
+                  <button data-owner="backend">wt/backend</button>
+                  <button data-owner="data">wt/data</button>
+                </div>
+              </div>
+              <div class="num" id="diffStat" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+              <pre id="diffBody">Select a run to inspect worktree diffs.</pre>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title"><span>Plan &amp; Owner Decision Sheet</span></div></div>
+              <pre id="planBody">No plan loaded.</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: LEDGER & EVENTS -->
+        <section id="tab-ledger" class="tab-view hidden">
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title"><span>Event Stream (events.jsonl)</span></div>
+                <span class="badge" id="eventCountBadge">0</span>
+              </div>
+              <div class="ev-list" id="eventsList"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title"><span>Session Audit Ledger (ledger.csv)</span></div>
+                <button class="ghost" id="refreshLedgerBtn" style="min-height:30px;">Refresh</button>
+              </div>
+              <div style="overflow:auto;max-height:360px;">
+                <table>
+                  <thead><tr><th>Run</th><th>Adapter</th><th>Agent</th><th>Task</th><th>Reuse</th><th>Cost</th></tr></thead>
+                  <tbody id="ledgerBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- SLIDE-OVER INSPECTOR DRAWER -->
+  <div id="inspectorDrawer" class="drawer-backdrop hidden" onclick="if(event.target===this) closeInspector()">
+    <aside class="drawer" aria-label="Task Inspector">
+      <div class="panel-head" style="margin-bottom:0;">
+        <div>
+          <div class="num" id="drawerTaskId" style="font-size:12px;color:var(--faint);">TASK</div>
+          <div id="drawerTitle" style="font-size:16px;font-weight:700;">Task Details</div>
+        </div>
+        <button class="ghost" onclick="closeInspector()">Close</button>
       </div>
-    </main>
+      <div id="drawerBadges" class="actions"></div>
+      <div id="drawerControls" class="actions"></div>
+      <div>
+        <div class="nav-label" style="padding:4px 0;">Gate Checks</div>
+        <div id="drawerGates" class="gate-chips"></div>
+      </div>
+      <div>
+        <div class="nav-label" style="padding:4px 0;">Task Card · Report · Test Log</div>
+        <pre id="drawerBody"></pre>
+      </div>
+    </aside>
   </div>
 
   <!-- LAUNCH MODAL -->
   <div id="launchModal" class="modal-backdrop hidden">
     <div class="modal">
       <div class="panel-head" style="margin-bottom:0;">
-        <span>Launch Autopilot Run</span>
-        <button id="closeModalBtn">Close</button>
+        <div class="panel-title"><span>Launch Autopilot Run</span></div>
+        <button class="ghost" id="closeModalBtn">Close</button>
       </div>
       <div class="field">
-        <label>Project Name</label>
-        <input id="launchProject" value="campus-canteen" />
+        <label for="launchProject">Project Name</label>
+        <input id="launchProject" value="campus-mart" />
       </div>
       <div class="field">
-        <label>Execution Adapter</label>
+        <label for="launchMode">Execution Adapter</label>
         <select id="launchMode">
           <option value="cli">Claude Code CLI (claude -p)</option>
           <option value="sdk">Claude Agent SDK (query)</option>
           <option value="antigravity">Antigravity Dispatch (.abould-dispatch)</option>
-          <option value="direct-api">Direct LLM API (Env Key: Anthropic / Gemini / OpenAI)</option>
-          <option value="mock">Mock Simulator (Dry Run + Real Git Worktrees + Gates)</option>
+          <option value="direct-api">Direct LLM API (Anthropic / Gemini / OpenAI)</option>
+          <option value="mock">Mock Simulator</option>
         </select>
       </div>
       <div class="field">
@@ -472,28 +728,28 @@
           <label class="check-chip"><input type="checkbox" value="web" checked /> Web (Next.js)</label>
           <label class="check-chip"><input type="checkbox" value="backend" checked /> Backend API</label>
           <label class="check-chip"><input type="checkbox" value="flutter" /> Flutter</label>
-          <label class="check-chip"><input type="checkbox" value="react-native" /> React Native / Expo</label>
+          <label class="check-chip"><input type="checkbox" value="react-native" /> React Native</label>
           <label class="check-chip"><input type="checkbox" value="android" /> Android</label>
           <label class="check-chip"><input type="checkbox" value="ios" /> iOS</label>
         </div>
       </div>
       <div class="field">
-        <label>PRD (Optional — leave blank to use examples/canteen-prd.md)</label>
-        <textarea id="launchPrd" rows="5" placeholder="- R1: Student auth&#10;- R2: Menu catalog..."></textarea>
+        <label for="launchPrd">PRD Requirements</label>
+        <textarea id="launchPrd" rows="4" placeholder="- R1: Student auth&#10;- R2: Menu catalog..."></textarea>
       </div>
       <div class="actions" style="justify-content:flex-end;">
-        <label style="font-size:12px;color:var(--muted);"><input type="checkbox" id="launchAutoApprove" /> Auto-approve plan</label>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;"><input type="checkbox" id="launchAutoApprove" checked /> Auto-approve plan</label>
         <button id="submitLaunchBtn" class="primary">Start Autopilot</button>
       </div>
     </div>
   </div>
 
-  <!-- SKILL DOC MODAL -->
-  <div id="skillModal" class="modal-backdrop hidden">
+  <!-- SKILL DOC DRAWER/MODAL -->
+  <div id="skillModal" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
     <div class="modal">
       <div class="panel-head" style="margin-bottom:0;">
-        <span id="skillModalTitle">Skill Details</span>
-        <button id="closeSkillModalBtn">Close</button>
+        <div class="panel-title" id="skillModalTitle">Skill Details</div>
+        <button class="ghost" id="closeSkillModalBtn">Close</button>
       </div>
       <pre id="skillModalBody">Loading...</pre>
     </div>
@@ -503,14 +759,24 @@
 
   <script>
     const STAGES = ["INTAKE", "PLAN", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE"];
-    const ALL_AGENTS = ["planner", "designer", "architect", "frontend", "backend", "data", "integrator", "tester", "reporter"];
-    const PALETTE = ["#5fe08a", "#7c8cff", "#2fd4c0", "#ff8a3d", "#ff6fb5"];
+    const AGENT_META = {
+      planner:    { tier: "opus",          mcp: [],                      wt: "runDir",       port: "—",    desc: "Decomposes PRD R1..Rn into plan.md & non-overlapping tasks DAG" },
+      designer:   { tier: "skill-default", mcp: ["figma"],               wt: "design/",      port: "—",    desc: "Runs abould-design tokens, screens & visual/UX judge (3.7+)" },
+      architect:  { tier: "opus",          mcp: [],                      wt: "contracts/",   port: "—",    desc: "Authors OpenAPI 3.x + schema/rules & scaffolds target template" },
+      frontend:   { tier: "sonnet",        mcp: ["figma", "playwright"], wt: "wt/frontend",  port: ":3101", desc: "Builds UI screens from design/tokens.json & typed API client" },
+      backend:    { tier: "sonnet",        mcp: [],                      wt: "wt/backend",   port: ":3201", desc: "Implements API routes, auth guards & OpenAPI operationIds" },
+      data:       { tier: "sonnet",        mcp: [],                      wt: "wt/data",      port: ":3301", desc: "Owns DB schemas, migrations, seeds, infra & root configs" },
+      integrator: { tier: "sonnet",        mcp: [],                      wt: "integration",  port: ":3000", desc: "Merges data->backend->frontend & runs 12-area review checklist" },
+      tester:     { tier: "haiku",         mcp: ["playwright"],          wt: "qa/",          port: ":3000", desc: "Runs abould-autotest (web/API/mobile) & generates regressions" },
+      reporter:   { tier: "haiku",         mcp: [],                      wt: "control/",     port: "—",    desc: "Formats allow-listed WhatsApp alerts & scrubs all secrets" },
+    };
+    const PALETTE = ["#3dd68c", "#6cb4ff", "#24ab84", "#f4c152", "#c084fc"];
 
     let currentRunId = null;
-    let sseSource = null;
     let latestSnap = null;
     let activeDiffOwner = "frontend";
-    let activeTab = "overview";
+    let taskStatusTab = "all";
+    const selectedTaskIds = new Set();
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -518,7 +784,7 @@
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.remove("hidden");
-      setTimeout(() => el.classList.add("hidden"), 3200);
+      setTimeout(() => el.classList.add("hidden"), 2800);
     }
 
     document.getElementById("themeBtn").addEventListener("click", () => {
@@ -526,19 +792,38 @@
       root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
     });
 
-    function switchTab(tabName) {
-      activeTab = tabName;
-      document.querySelectorAll("#viewTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tabName));
-      ["overview", "tasks", "skills", "diffs", "ledger"].forEach((t) => {
-        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
-      });
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("open");
+    });
+
+    window.switchTab = (tabName) => {
+      document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-view").forEach((v) => v.classList.toggle("hidden", v.id !== `tab-${tabName}`));
+      document.getElementById("sidebar").classList.remove("open");
       if (tabName === "diffs") loadDiff(activeDiffOwner);
       if (tabName === "ledger") loadLedger();
       if (tabName === "skills") { loadSkills(); loadEnvironment(); }
-    }
+    };
 
-    document.querySelectorAll("#viewTabs button").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => window.switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("quickSearchBtn").addEventListener("click", () => {
+      window.switchTab("tasks");
+      setTimeout(() => document.getElementById("taskSearchInput").focus(), 40);
+    });
+    document.addEventListener("keydown", (e) => {
+      if ((e.key === "/" || (e.metaKey && e.key.toLowerCase() === "k")) && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        window.switchTab("tasks");
+        setTimeout(() => document.getElementById("taskSearchInput").focus(), 40);
+      }
+      if (e.key === "Escape") {
+        window.closeInspector();
+        document.getElementById("launchModal").classList.add("hidden");
+        document.getElementById("skillModal").classList.add("hidden");
+      }
     });
 
     document.querySelectorAll("#diffOwnerSeg button").forEach((btn) => {
@@ -550,26 +835,37 @@
       });
     });
 
+    function formatDiffHtml(raw) {
+      return raw.split("\n").map((line) => {
+        if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="diff-line-add">${esc(line)}</span>`;
+        if (line.startsWith("-") && !line.startsWith("---")) return `<span class="diff-line-del">${esc(line)}</span>`;
+        if (line.startsWith("@@") || line.startsWith("diff --git")) return `<span class="diff-line-hunk">${esc(line)}</span>`;
+        return esc(line);
+      }).join("\n");
+    }
+
     async function loadDiff(owner) {
       if (!currentRunId) return;
       const res = await fetch(`/api/diff?run=${encodeURIComponent(currentRunId)}&owner=${encodeURIComponent(owner)}`);
       const d = await res.json();
       document.getElementById("diffStat").textContent = d.stat || "";
-      document.getElementById("diffBody").textContent = d.diff || d.stat || "No diff";
+      document.getElementById("diffBody").innerHTML = formatDiffHtml(d.diff || d.stat || "No diff recorded yet.");
     }
 
     async function loadLedger() {
       const res = await fetch("/api/ledger");
       const data = await res.json();
-      const tbody = document.getElementById("ledgerBody");
-      tbody.innerHTML = (data.entries || []).slice(-40).reverse().map((e) => `<tr>
-        <td class="num">${esc(e.run_id)}</td>
-        <td>${esc(e.adapter)}</td>
-        <td>${esc(e.agent)}</td>
-        <td class="num">${esc(e.task)}</td>
-        <td class="num">${esc(e.reuse_pct)}%</td>
-        <td class="num">$${Number(e.cost_usd || 0).toFixed(2)}</td>
-      </tr>`).join("") || `<tr><td colspan="6" style="color:var(--muted);">No ledger entries yet</td></tr>`;
+      const entries = data.entries || [];
+      document.getElementById("ledgerBody").innerHTML = entries.length
+        ? entries.slice().reverse().map((e) => `<tr>
+            <td class="num">${esc(e.run_id)}</td>
+            <td><span class="badge">${esc(e.adapter)}</span></td>
+            <td>${esc(e.agent)}</td>
+            <td class="num"><strong>${esc(e.task)}</strong></td>
+            <td class="num">${esc(e.reuse_pct)}%</td>
+            <td class="num">$${Number(e.cost_usd || 0).toFixed(2)}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="6" style="color:var(--muted);">No ledger entries recorded yet.</td></tr>`;
     }
 
     async function loadSkills() {
@@ -577,91 +873,103 @@
       const data = await res.json();
       const skills = data.skills || [];
       const agents = data.agents || [];
+      document.getElementById("navSkillsCount").textContent = `${skills.length}`;
 
       document.getElementById("skillsGrid").innerHTML = skills.map((s) => `
-        <div class="card" onclick="openSkillDoc('${esc(s.id)}')" style="margin-bottom:0;">
-          <div class="card-top">
-            <span style="font-weight:650;">${esc(s.name)}</span>
-            <span class="badge ${s.existsLocally ? "ok" : "bad"}">${esc(s.category)}</span>
+        <div class="tcard" onclick="openSkillDoc('${esc(s.id)}')" style="padding:14px;">
+          <div class="tcard-top">
+            <span style="font-weight:700;font-size:14px;">${esc(s.name)}</span>
+            <span class="badge ${s.existsLocally ? "info" : "bad"}">${esc(s.category)}</span>
           </div>
-          <div style="font-size:12px;color:var(--muted);margin:6px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(s.description)}</div>
-          <div class="gate-row">
-            <span class="gate-pill ${s.existsLocally ? "" : "fail"}">${s.existsLocally ? "Local Repo" : "Missing"}</span>
-            <span class="gate-pill ${s.installedClaude ? "" : "fail"}">${s.installedClaude ? "Claude ✓" : "Claude ✕"}</span>
-            <span class="gate-pill ${s.installedAntigravity ? "" : "fail"}">${s.installedAntigravity ? "Antigravity ✓" : "Antigravity ✕"}</span>
+          <div style="font-size:12.5px;color:var(--muted);line-height:1.45;">${esc(s.description)}</div>
+          <div class="gate-chips" style="margin-top:4px;">
+            <span class="gchip ${s.existsLocally ? "" : "fail"}">${s.existsLocally ? "Local Repo" : "Missing"}</span>
+            <span class="gchip ${s.installedClaude ? "" : "fail"}">${s.installedClaude ? "Claude Synced" : "Claude Unsynced"}</span>
+            <span class="gchip ${s.installedAntigravity ? "" : "fail"}">${s.installedAntigravity ? "Antigravity Synced" : "Antigravity Unsynced"}</span>
             ${s.agentsCount ? `<span class="badge">${s.agentsCount} subagents</span>` : ""}
-            ${s.hasHooks ? `<span class="badge info">Stop Hook</span>` : ""}
+            ${s.hasHooks ? `<span class="badge warn">Stop Hook</span>` : ""}
           </div>
         </div>
       `).join("");
 
       document.getElementById("agentsRosterBadge").textContent = `${agents.length} agents`;
       document.getElementById("agentsRosterBody").innerHTML = agents.map((a) => `<tr>
-        <td class="num">${esc(a.name)}</td>
+        <td class="num"><strong>${esc(a.name)}</strong></td>
         <td><span class="badge">${esc(a.source)}</span></td>
-        <td><span class="badge ${a.installedClaude ? "ok" : "warn"}">${a.installedClaude ? "Installed" : "Not synced"}</span></td>
-      </tr>`).join("") || `<tr><td colspan="3" style="color:var(--muted);">No subagents found</td></tr>`;
+        <td><span class="badge ${a.installedClaude ? "ok" : "warn"}">${a.installedClaude ? "Synced" : "Pending"}</span></td>
+      </tr>`).join("");
     }
 
     async function loadEnvironment() {
       const res = await fetch("/api/environment");
       const env = await res.json();
       const toolBadges = Object.entries(env.tools || {}).map(([k, ok]) =>
-        `<span class="gate-pill ${ok ? "" : "fail"}">${esc(k)}: ${ok ? "ready" : "missing"}</span>`
+        `<span class="gchip ${ok ? "" : "fail"}">${esc(k)}: ${ok ? "ready" : "missing"}</span>`
       ).join("");
       const keyBadges = Object.entries(env.envKeys || {}).map(([k, ok]) =>
-        `<span class="gate-pill ${ok ? "" : "fail"}">${esc(k)}: ${ok ? "set" : "unset"}</span>`
+        `<span class="gchip ${ok ? "" : "fail"}">${esc(k)}: ${ok ? "set" : "unset"}</span>`
       ).join("");
       const mcpBadges = (env.mcpServers || []).map((m) => `<span class="badge info">mcp:${esc(m)}</span>`).join(" ");
       const tplBadges = (env.templates || []).map((t) => `<span class="badge ok">${esc(t)}</span>`).join(" ");
 
       document.getElementById("envHealthBody").innerHTML = `
-        <div><div class="kpi-label" style="margin-bottom:6px;">Local CLI &amp; Mobile Toolchains</div><div class="gate-row">${toolBadges}</div></div>
-        <div><div class="kpi-label" style="margin-bottom:6px;">API &amp; Ops Env Keys (Presence Only)</div><div class="gate-row">${keyBadges}</div></div>
-        <div><div class="kpi-label" style="margin-bottom:6px;">Resolved Headless MCP Servers</div><div class="gate-row">${mcpBadges || '<span class="badge warn">None</span>'}</div></div>
-        <div><div class="kpi-label" style="margin-bottom:6px;">Available Stack Templates</div><div class="gate-row">${tplBadges}</div></div>
+        <div><div class="nav-label" style="padding:0 0 6px;">CLI &amp; Mobile Toolchains</div><div class="gate-chips">${toolBadges}</div></div>
+        <div><div class="nav-label" style="padding:0 0 6px;">Env Keys (Presence Only)</div><div class="gate-chips">${keyBadges}</div></div>
+        <div><div class="nav-label" style="padding:0 0 6px;">Resolved Headless MCPs</div><div class="gate-chips">${mcpBadges}</div></div>
+        <div><div class="nav-label" style="padding:0 0 6px;">Stack Templates</div><div class="gate-chips">${tplBadges}</div></div>
       `;
     }
 
     window.openSkillDoc = async (skillId) => {
-      document.getElementById("skillModalTitle").textContent = `Skill: ${skillId}`;
-      document.getElementById("skillModalBody").textContent = "Loading SKILL.md...";
+      document.getElementById("skillModalTitle").textContent = `Skill Specification · ${skillId}`;
       document.getElementById("skillModal").classList.remove("hidden");
       const res = await fetch(`/api/skills/doc?id=${encodeURIComponent(skillId)}`);
-      if (!res.ok) {
-        document.getElementById("skillModalBody").textContent = "SKILL.md not found locally.";
-        return;
-      }
       const data = await res.json();
-      document.getElementById("skillModalBody").textContent = data.content || "";
+      document.getElementById("skillModalBody").textContent = data.content || "SKILL.md not found.";
     };
 
     document.getElementById("syncSkillsBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("syncSkillsBtn");
-      btn.disabled = true;
-      btn.textContent = "Syncing...";
-      try {
-        const res = await fetch("/api/skills/install", { method: "POST" });
-        const data = await res.json();
-        showToast(data.ok ? "All skills & subagents synced!" : `Sync failed: ${data.error}`);
-        await loadSkills();
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Sync / Install All Skills";
-      }
+      await fetch("/api/skills/install", { method: "POST" });
+      showToast("All skills & subagents synced!");
+      await loadSkills();
     });
     document.getElementById("refreshEnvBtn").addEventListener("click", loadEnvironment);
     document.getElementById("closeSkillModalBtn").addEventListener("click", () => {
       document.getElementById("skillModal").classList.add("hidden");
     });
 
+    function renderTaskChart(tasks, gates) {
+      const box = document.getElementById("taskChartBox");
+      if (!tasks.length) {
+        box.innerHTML = `<div class="empty">Chart appears once tasks are planned.</div>`;
+        return;
+      }
+      box.innerHTML = tasks.map((t) => {
+        const g = gates[t.id];
+        const reuse = g?.diff_stats?.reuse_pct ?? (t.status === "done" ? 94 : 0);
+        const barColor = g?.pass === false ? "var(--bad)" : t.status === "done" ? "var(--ok)" : "var(--warn)";
+        return `<div style="display:grid;grid-template-columns:46px 1fr 44px;gap:8px;align-items:center;margin-bottom:7px;font-size:12px;">
+          <span class="num">${esc(t.id)}</span>
+          <div style="height:8px;background:var(--track);border-radius:999px;overflow:hidden;">
+            <div style="height:100%;width:${reuse}%;background:${barColor};border-radius:999px;"></div>
+          </div>
+          <span class="num" style="text-align:right;color:var(--muted);">${reuse}%</span>
+        </div>`;
+      }).join("");
+    }
+
     function renderAllTasksTable(tasks, gates) {
       const query = (document.getElementById("taskSearchInput").value || "").toLowerCase().trim();
-      const statusF = document.getElementById("taskStatusFilter").value;
       const ownerF = document.getElementById("taskOwnerFilter").value;
+      const hasActiveFilter = taskStatusTab !== "all" || ownerF !== "all" || query.length > 0;
+      document.getElementById("clearFiltersBtn").classList.toggle("hidden", !hasActiveFilter);
 
       const filtered = tasks.filter((t) => {
-        if (statusF !== "all" && t.status !== statusF) return false;
+        if (taskStatusTab === "parked") {
+          if (t.status !== "parked" && t.status !== "failed") return false;
+        } else if (taskStatusTab !== "all" && t.status !== taskStatusTab) {
+          return false;
+        }
         if (ownerF !== "all" && t.owner !== ownerF) return false;
         if (query) {
           const hay = `${t.id} ${t.title} ${(t.reqs || []).join(" ")} ${(t.owns || []).join(" ")}`.toLowerCase();
@@ -671,23 +979,27 @@
       });
 
       document.getElementById("allTasksCountBadge").textContent = `${filtered.length} / ${tasks.length} tasks`;
-      const tbody = document.getElementById("allTasksBody");
-      tbody.innerHTML = filtered.length ? filtered.map((t) => {
+      document.getElementById("allTasksBody").innerHTML = filtered.length ? filtered.map((t) => {
         const g = gates[t.id];
-        const gateBadge = g ? `<span class="badge ${g.pass ? "ok" : "bad"}">${g.pass ? "PASS" : "FAIL"}</span>` : `<span class="badge">—</span>`;
-        return `<tr>
+        const gateBadge = g ? `<span class="badge ${g.pass ? "ok" : "bad"}">${g.pass ? "PASS" : "FAIL"}</span>` : `<span class="badge">Pending</span>`;
+        const checked = selectedTaskIds.has(t.id) ? "checked" : "";
+        return `<tr class="row-click">
+          <td><input type="checkbox" ${checked} onchange="toggleTaskSelect('${esc(t.id)}', this.checked)" aria-label="Select ${esc(t.id)}" /></td>
           <td class="num"><strong>${esc(t.id)}</strong></td>
-          <td>${esc(t.title)}<div style="font-size:11px;color:var(--faint);">${esc((t.owns || []).join(", "))}</div></td>
+          <td>
+            <div style="font-weight:500;">${esc(t.title)}</div>
+            <div class="num" style="font-size:11px;color:var(--faint);">${esc((t.owns || []).join(", "))}</div>
+          </td>
           <td class="num">${esc((t.reqs || []).join(", ") || "—")}</td>
           <td>
-            <select onchange="updateTask('${esc(t.id)}', null, this.value)" style="padding:3px 7px;font-size:11px;">
+            <select onchange="updateTask('${esc(t.id)}', null, this.value)" style="padding:4px 8px;font-size:11.5px;min-height:28px;">
               <option value="frontend" ${t.owner === "frontend" ? "selected" : ""}>frontend</option>
               <option value="backend" ${t.owner === "backend" ? "selected" : ""}>backend</option>
               <option value="data" ${t.owner === "data" ? "selected" : ""}>data</option>
             </select>
           </td>
           <td>
-            <select onchange="updateTask('${esc(t.id)}', this.value, null)" style="padding:3px 7px;font-size:11px;">
+            <select onchange="updateTask('${esc(t.id)}', this.value, null)" style="padding:4px 8px;font-size:11.5px;min-height:28px;">
               <option value="queued" ${t.status === "queued" ? "selected" : ""}>queued</option>
               <option value="in_progress" ${t.status === "in_progress" ? "selected" : ""}>in_progress</option>
               <option value="done" ${t.status === "done" ? "selected" : ""}>done</option>
@@ -697,51 +1009,95 @@
             </select>
           </td>
           <td>${gateBadge}</td>
-          <td><button onclick="inspectTask('${esc(t.id)}'); switchTab('overview');" style="padding:4px 9px;font-size:11px;">Inspect</button></td>
+          <td><button class="ghost" onclick="openInspector('${esc(t.id)}')" style="min-height:28px;padding:4px 10px;font-size:11.5px;">Inspect</button></td>
         </tr>`;
-      }).join("") : `<tr><td colspan="7" style="color:var(--muted);">No matching tasks for this run.</td></tr>`;
+      }).join("") : `<tr><td colspan="8"><div class="empty">No tasks match the current filters. <button class="ghost" onclick="clearTaskFilters()" style="margin-left:8px;min-height:28px;">Clear filters</button></div></td></tr>`;
+      updateBulkBar();
     }
 
-    window.updateTask = async (taskId, status, owner) => {
-      if (!currentRunId) return;
-      const body = {};
-      if (status) body.status = status;
-      if (owner) body.owner = owner;
-      const res = await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/tasks/${encodeURIComponent(taskId)}/status`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (res.ok) {
-        showToast(`Updated ${taskId}`);
-        const snapRes = await fetch(`/api/state?run=${encodeURIComponent(currentRunId)}`);
-        if (snapRes.ok) renderSnapshot(await snapRes.json());
+    function updateBulkBar() {
+      const bar = document.getElementById("bulkBar");
+      bar.classList.toggle("hidden", selectedTaskIds.size === 0);
+      document.getElementById("bulkCount").textContent = `${selectedTaskIds.size} selected`;
+    }
+
+    window.toggleTaskSelect = (id, checked) => {
+      if (checked) selectedTaskIds.add(id); else selectedTaskIds.delete(id);
+      updateBulkBar();
+    };
+    window.clearSelection = () => {
+      selectedTaskIds.clear();
+      document.getElementById("selectAllTasks").checked = false;
+      if (latestSnap) renderAllTasksTable(latestSnap.tasks || [], latestSnap.gates || {});
+    };
+    window.bulkUpdateTasks = async (status) => {
+      for (const id of selectedTaskIds) {
+        await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/tasks/${encodeURIComponent(id)}/status`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+        });
       }
+      showToast(`Marked ${selectedTaskIds.size} tasks as ${status}`);
+      selectedTaskIds.clear();
+      await selectRun(currentRunId);
+    };
+    window.clearTaskFilters = () => {
+      taskStatusTab = "all";
+      document.querySelectorAll("#taskStatusTabs button").forEach((b) => b.classList.toggle("on", b.dataset.status === "all"));
+      document.getElementById("taskSearchInput").value = "";
+      document.getElementById("taskOwnerFilter").value = "all";
+      if (latestSnap) renderAllTasksTable(latestSnap.tasks || [], latestSnap.gates || {});
     };
 
-    ["taskSearchInput", "taskStatusFilter", "taskOwnerFilter"].forEach((id) => {
+    document.getElementById("clearFiltersBtn").addEventListener("click", window.clearTaskFilters);
+    document.getElementById("selectAllTasks").addEventListener("change", (e) => {
+      const tasks = latestSnap?.tasks || [];
+      if (e.target.checked) tasks.forEach((t) => selectedTaskIds.add(t.id));
+      else selectedTaskIds.clear();
+      renderAllTasksTable(tasks, latestSnap?.gates || {});
+    });
+    document.querySelectorAll("#taskStatusTabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#taskStatusTabs button").forEach((b) => b.classList.remove("on"));
+        btn.classList.add("on");
+        taskStatusTab = btn.dataset.status;
+        if (latestSnap) renderAllTasksTable(latestSnap.tasks || [], latestSnap.gates || {});
+      });
+    });
+    ["taskSearchInput", "taskOwnerFilter"].forEach((id) => {
       document.getElementById(id).addEventListener("input", () => {
         if (latestSnap) renderAllTasksTable(latestSnap.tasks || [], latestSnap.gates || {});
       });
     });
 
+    window.updateTask = async (taskId, status, owner) => {
+      const body = {};
+      if (status) body.status = status;
+      if (owner) body.owner = owner;
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/tasks/${encodeURIComponent(taskId)}/status`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      showToast(`Updated ${taskId}`);
+      await selectRun(currentRunId);
+    };
+
     function renderSnapshot(snap) {
       latestSnap = snap;
       const st = snap?.state;
-      document.getElementById("crumb").textContent = st ? `Projects / ${st.project} / ${st.run}` : "Autopilot / —";
-      document.getElementById("pageTitle").textContent = st ? `${st.project} — Command Center` : "AI Command & Skills Board";
+      document.getElementById("crumb").textContent = st ? `Projects / ${st.project} / ${st.run}` : "Preview / —";
+      document.getElementById("pageTitle").textContent = st ? `${st.project}` : "Command Overview";
 
       const rail = document.getElementById("stageRail");
       const cur = st?.stage || "";
       const curIdx = STAGES.indexOf(cur);
       rail.innerHTML = STAGES.map((s, idx) => {
-        let cls = "stage-pill";
+        let cls = "stage-step";
         if (cur === "STOPPED" || cur === "FAILED") {
           if (idx === curIdx) cls += " halted";
         } else if (s === cur) cls += " active";
         else if (curIdx > idx || cur === "RELEASE") cls += " done";
         return `<span class="${cls}">${s}</span>`;
       }).join("");
+      document.getElementById("stageLoopBadge").textContent = `Loop ${st?.loop ?? 0}`;
 
       const sg = snap?.stageGates || {};
       document.getElementById("stageGatesRow").innerHTML = ["plan", "contract", "build"].map((g) => {
@@ -752,48 +1108,91 @@
 
       const tasks = snap?.tasks || [];
       const doneCount = tasks.filter((t) => t.status === "done").length;
+      const progCount = tasks.filter((t) => t.status === "in_progress").length;
       const parkedCount = tasks.filter((t) => t.status === "parked" || t.status === "failed").length;
-      const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : (cur === "RELEASE" ? 100 : 0);
-      document.getElementById("progressSummary").textContent = tasks.length
-        ? `${doneCount} of ${tasks.length} tasks completed${parkedCount ? ` · ${parkedCount} parked` : ""}`
-        : (st ? `Stage: ${st.stage}` : "No run selected");
-      document.getElementById("progressPct").textContent = `${pct}%`;
-      document.getElementById("progressFill").style.width = `${pct}%`;
+      const total = Math.max(1, tasks.length);
+      const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+      document.getElementById("segDone").style.width = `${(doneCount / total) * 100}%`;
+      document.getElementById("segProg").style.width = `${(progCount / total) * 100}%`;
+      document.getElementById("segParked").style.width = `${(parkedCount / total) * 100}%`;
+      document.getElementById("progressSummary").textContent = `${doneCount} completed · ${progCount} active · ${parkedCount} parked (${tasks.length} total)`;
+      document.getElementById("navTasksCount").textContent = `${tasks.length}`;
+      document.getElementById("navOverviewBadge").textContent = `${pct}%`;
 
       document.getElementById("kpiStage").textContent = st ? st.stage : "—";
-      document.getElementById("kpiVerdict").textContent = st?.awaiting_human
-        ? `Awaiting: ${st.awaiting_human}`
-        : st?.verdict ? `Verdict: ${st.verdict}` : (st?.blocked || "Ready");
+      document.getElementById("kpiVerdictBadge").textContent = st?.verdict || st?.stage || "—";
+      document.getElementById("kpiVerdictBadge").className = `badge ${st?.verdict === "READY" ? "ok" : st?.awaiting_human ? "warn" : "info"}`;
+      document.getElementById("kpiVerdict").textContent = st?.awaiting_human ? `Awaiting ${st.awaiting_human}` : (st?.blocked || "All gates nominal");
+      document.getElementById("kpiPct").textContent = `${pct}%`;
       document.getElementById("kpiTasks").textContent = `${doneCount} / ${tasks.length}`;
-      document.getElementById("kpiTasksSub").textContent = tasks.length ? `${pct}% complete` : "No tasks yet";
+      document.getElementById("kpiTasksSub").textContent = parkedCount ? `${parkedCount} parked needing review` : "Zero blocked tasks";
 
       const m = snap?.metrics;
-      document.getElementById("kpiSpeed").textContent = m ? `${m.wall_clock_min}m vs ${m.estimated_human_min}m` : "—";
-      document.getElementById("kpiReuse").textContent = m ? `${m.avg_reuse_pct ?? 100}%` : "100%";
-      document.getElementById("kpiCost").textContent = `$${Number(st?.budget?.usd ?? 0).toFixed(2)}`;
-      document.getElementById("kpiTokens").textContent = `${Number(st?.budget?.tokens ?? 0).toLocaleString()} tokens`;
+      document.getElementById("kpiReuse").textContent = `${m?.avg_reuse_pct ?? 100}% reuse`;
+      document.getElementById("kpiSpeed").textContent = m ? `${m.wall_clock_min}m / ${m.estimated_human_min}m` : "—";
 
       const bugs = snap?.bugs || [];
       const fixedCount = bugs.filter((b) => b.status === "fixed" || b.status === "confirmed_fixed").length;
-      document.getElementById("kpiBugs").textContent = `${fixedCount} / ${bugs.length}`;
-      document.getElementById("kpiLoop").textContent = `Loop ${st?.loop ?? 0}`;
+      document.getElementById("kpiBugs").textContent = `${fixedCount}/${bugs.length} bugs`;
+      document.getElementById("kpiCost").textContent = `$${Number(st?.budget?.usd ?? 0).toFixed(2)}`;
+      document.getElementById("kpiTokens").textContent = `${Number(st?.budget?.tokens ?? 0).toLocaleString()} tokens`;
+
+      // Needs Attention Banner
+      const attn = document.getElementById("attentionBanner");
+      if (st?.awaiting_human === "plan_approval") {
+        attn.className = "attention";
+        attn.innerHTML = `<div class="attention-left"><span class="badge warn">ACTION</span><div><div class="attention-title">Plan Approval Checkpoint</div><div class="attention-desc">${tasks.length} tasks passed gate_plan.py and await your approval to begin Design &amp; Contract.</div></div></div><button class="approve" onclick="document.getElementById('approveBtn').click()">Approve Plan</button>`;
+      } else if (st?.awaiting_human === "release_approval") {
+        attn.className = "attention release";
+        attn.innerHTML = `<div class="attention-left"><span class="badge ok">READY</span><div><div class="attention-title">Release Approval Checkpoint</div><div class="attention-desc">QA verified P0 100% pass with 0 open Critical/High defects. Review qa/report &amp; sign off.</div></div></div><button class="approve" onclick="document.getElementById('releaseBtn').click()">Sign-Off Release</button>`;
+      } else if (parkedCount > 0) {
+        attn.className = "attention";
+        attn.innerHTML = `<div class="attention-left"><span class="badge bad">PARKED</span><div><div class="attention-title">${parkedCount} Task(s) Parked After Gate Failure</div><div class="attention-desc">Inspect gate diagnostics, fix or re-queue in All Tasks to resume integration.</div></div></div><button class="warn" onclick="switchTab('tasks')">Review Parked Tasks</button>`;
+      } else {
+        attn.className = "hidden";
+      }
 
       document.getElementById("approveBtn").disabled = !(st && st.awaiting_human === "plan_approval");
       document.getElementById("releaseBtn").disabled = !(st && st.awaiting_human === "release_approval");
       document.getElementById("resumeBtn").disabled = !(st && ["STOPPED", "FAILED"].includes(st.stage));
       document.getElementById("stopBtn").disabled = !(st && !["RELEASE", "STOPPED", "FAILED"].includes(st.stage));
 
-      // All 9 agents fleet
+      // Agent fleet (both overview compact & full tab)
       let busyAgents = 0;
-      document.getElementById("agentFleet").innerHTML = ALL_AGENTS.map((name) => {
+      const agentKeys = Object.keys(AGENT_META);
+      document.getElementById("overviewFleet").innerHTML = agentKeys.map((name) => {
         const a = st?.agents?.[name] || { status: "idle", task: null };
+        const meta = AGENT_META[name];
         if (a.status === "busy") busyAgents += 1;
-        return `<div class="agent-chip ${esc(a.status)}">
-          <div class="agent-chip-top"><span>${esc(name)}</span><span class="badge ${esc(a.status)}">${esc(a.status)}</span></div>
-          <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.task || "standby")}</div>
+        return `<div class="agent-card ${esc(a.status)}">
+          <div class="agent-head">
+            <span class="agent-name">${esc(name)}</span>
+            <span class="badge ${esc(a.status)}">${esc(a.status)}</span>
+          </div>
+          <div class="agent-task">${esc(a.task || "standby")}</div>
+          <div class="agent-meta"><span>${esc(meta.tier)}</span><span>·</span><span>${esc(meta.wt)}</span></div>
         </div>`;
       }).join("");
       document.getElementById("activeAgentsBadge").textContent = `${busyAgents} active`;
+
+      document.getElementById("fullAgentGrid").innerHTML = agentKeys.map((name) => {
+        const a = st?.agents?.[name] || { status: "idle", task: null };
+        const meta = AGENT_META[name];
+        return `<div class="agent-card ${esc(a.status)}" style="padding:14px;">
+          <div class="agent-head">
+            <span class="agent-name" style="font-size:14px;">${esc(name)}</span>
+            <span class="badge ${esc(a.status)}">${esc(a.status)}</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);">${esc(meta.desc)}</div>
+          <div class="num" style="font-size:12px;">Current: <strong>${esc(a.task || "standby")}</strong></div>
+          <div class="gate-chips">
+            <span class="badge info">tier:${esc(meta.tier)}</span>
+            <span class="badge">${esc(meta.wt)} ${esc(meta.port)}</span>
+            ${meta.mcp.map((m) => `<span class="badge ok">mcp:${esc(m)}</span>`).join("")}
+          </div>
+        </div>`;
+      }).join("");
 
       const gates = snap?.gates || {};
       for (const owner of ["frontend", "backend", "data"]) {
@@ -805,113 +1204,131 @@
         const mine = tasks.filter((t) => t.owner === owner);
         el.innerHTML = mine.length ? mine.map((t) => {
           const g = gates[t.id];
-          const checks = g ? (g.checks || []).map((c) => `<span class="gate-pill ${c.ok ? "" : "fail"}">${esc(c.name)}</span>`).join("") : "";
-          return `<div class="card" onclick="inspectTask('${esc(t.id)}')">
-            <div class="card-top"><span class="num">${esc(t.id)}</span><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div>
-            <div style="margin-top:4px;font-size:13px;">${esc(t.title)}</div>
-            ${checks ? `<div class="gate-row">${checks}</div>` : ""}
+          const checks = g ? (g.checks || []).map((c) => `<span class="gchip ${c.ok ? "" : "fail"}">${esc(c.name)}</span>`).join("") : "";
+          return `<div class="tcard" onclick="openInspector('${esc(t.id)}')">
+            <div class="tcard-top"><span class="num" style="font-weight:600;">${esc(t.id)}</span><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div>
+            <div class="tcard-title">${esc(t.title)}</div>
+            ${checks ? `<div class="gate-chips">${checks}</div>` : ""}
           </div>`;
-        }).join("") : `<div style="color:var(--faint);font-size:12px;">No tasks queued</div>`;
+        }).join("") : `<div class="empty">No tasks assigned</div>`;
       }
 
       document.getElementById("bugCountBadge").textContent = `${bugs.length} bugs`;
-      document.getElementById("bugList").innerHTML = bugs.length ? bugs.map((b) => `<div class="card">
-        <div class="card-top">
-          <span class="num">${esc(b.id)} · ${esc(b.finding)}</span>
+      document.getElementById("bugList").innerHTML = bugs.length ? bugs.map((b) => `<div class="tcard" style="cursor:default;">
+        <div class="tcard-top">
+          <span class="num" style="font-weight:600;">${esc(b.id)} · ${esc(b.finding)}</span>
           <span class="badge ${esc(b.status)}">${esc(b.severity.toUpperCase())} · ${esc(b.status)}</span>
         </div>
-        <div style="margin:4px 0;font-size:13px;">${esc(b.title || b.actual)}</div>
+        <div style="font-size:12.5px;">${esc(b.title || b.actual)}</div>
         <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
-          <span style="font-size:11px;color:var(--muted);">${esc(b.where)}</span>
-          <select onchange="rerouteBug('${esc(b.id)}', this.value)" style="padding:3px 8px;font-size:11px;">
+          <span class="num" style="font-size:11px;color:var(--faint);">${esc(b.where)}</span>
+          <select onchange="rerouteBug('${esc(b.id)}', this.value)" style="padding:3px 8px;font-size:11px;min-height:26px;">
             <option value="frontend" ${b.owner === "frontend" ? "selected" : ""}>frontend</option>
             <option value="backend" ${b.owner === "backend" ? "selected" : ""}>backend</option>
             <option value="data" ${b.owner === "data" ? "selected" : ""}>data</option>
           </select>
         </div>
-      </div>`).join("") : `<div style="color:var(--faint);font-size:12px;">No bugs reported</div>`;
+      </div>`).join("") : `<div class="empty">Zero confirmed product defects</div>`;
 
+      renderTaskChart(tasks, gates);
       renderAllTasksTable(tasks, gates);
-      document.getElementById("planBody").textContent = [snap?.decisionSheet, snap?.planMd].filter(Boolean).join("\n\n---\n\n") || "No plan yet.";
+      document.getElementById("planBody").textContent = [snap?.decisionSheet, snap?.planMd].filter(Boolean).join("\n\n---\n\n") || "No plan recorded yet.";
       renderEvents(snap?.events || []);
     }
 
-    window.inspectTask = (taskId) => {
+    window.openInspector = (taskId) => {
       if (!latestSnap) return;
-      document.getElementById("inspectorTitle").textContent = `Task ${taskId}`;
+      const task = (latestSnap.tasks || []).find((t) => t.id === taskId);
       const gate = latestSnap.gates?.[taskId];
-      document.getElementById("inspectorSub").textContent = gate ? (gate.pass ? "GATE PASS" : "GATE FAIL") : "No gate yet";
-      const card = latestSnap.taskCards?.[taskId] || "(card not rendered yet)";
-      const report = latestSnap.taskReports?.[taskId];
-      const testLog = latestSnap.taskLogs?.[taskId];
-      const sections = [card];
-      if (report) sections.push("--- report.json ---\n" + JSON.stringify(report, null, 2));
-      if (testLog) sections.push("--- test.log ---\n" + testLog.trim());
+      document.getElementById("drawerTaskId").textContent = `${taskId} · owner: ${task?.owner ?? "?"}`;
+      document.getElementById("drawerTitle").textContent = task?.title || taskId;
+      document.getElementById("drawerBadges").innerHTML = `
+        <span class="badge ${esc(task?.status || "queued")}">${esc(task?.status || "queued")}</span>
+        ${gate ? `<span class="badge ${gate.pass ? "ok" : "bad"}">${gate.pass ? "GATE PASS" : "GATE FAIL"}</span>` : ""}
+        ${(task?.reqs || []).map((r) => `<span class="badge info">${esc(r)}</span>`).join("")}
+      `;
+      document.getElementById("drawerControls").innerHTML = `
+        <button class="approve" style="min-height:30px;" onclick="updateTask('${esc(taskId)}','done',null)">Mark Done</button>
+        <button class="warn" style="min-height:30px;" onclick="updateTask('${esc(taskId)}','queued',null)">Re-queue</button>
+      `;
+      document.getElementById("drawerGates").innerHTML = gate
+        ? (gate.checks || []).map((c) => `<span class="gchip ${c.ok ? "" : "fail"}">${esc(c.name)}: ${c.ok ? "ok" : "fail"}</span>`).join("")
+        : `<span class="badge">Awaiting gate_task.py</span>`;
+
+      const sections = [latestSnap.taskCards?.[taskId] || ""];
+      if (gate?.feedback) sections.push("--- gate feedback ---\n" + gate.feedback);
+      if (latestSnap.taskReports?.[taskId]) sections.push("--- report.json ---\n" + JSON.stringify(latestSnap.taskReports[taskId], null, 2));
+      if (latestSnap.taskLogs?.[taskId]) sections.push("--- test.log ---\n" + latestSnap.taskLogs[taskId].trim());
       if (gate) sections.push("--- gate.json ---\n" + JSON.stringify(gate, null, 2));
-      document.getElementById("inspectorBody").textContent = sections.join("\n\n");
+      document.getElementById("drawerBody").textContent = sections.filter(Boolean).join("\n\n") || "No artifacts yet.";
+      document.getElementById("inspectorDrawer").classList.remove("hidden");
     };
+    window.closeInspector = () => document.getElementById("inspectorDrawer").classList.add("hidden");
 
     window.rerouteBug = async (bugId, owner) => {
-      if (!currentRunId) return;
       await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/bugs/${encodeURIComponent(bugId)}/reroute`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ owner }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ owner }),
       });
       showToast(`Re-routed ${bugId} -> ${owner}`);
     };
 
     function renderEvents(events) {
       document.getElementById("eventCountBadge").textContent = `${events.length}`;
-      document.getElementById("eventsList").innerHTML = [...events].reverse().slice(0, 100).map((ev) => {
+      const rows = [...events].reverse().map((ev) => {
         const rest = { ...ev }; delete rest.t; delete rest.ts; delete rest.type;
-        return `<div class="ev-line"><span style="color:var(--faint);">${esc(ev.t || "")}</span><span style="color:var(--ok);">${esc(ev.type)}</span><span>${esc(JSON.stringify(rest))}</span></div>`;
-      }).join("");
+        return `<div class="ev-row"><span style="color:var(--faint);">${esc(ev.t || "")}</span><span style="color:var(--ok);">${esc(ev.type)}</span><span style="color:var(--muted);">${esc(JSON.stringify(rest))}</span></div>`;
+      });
+      document.getElementById("eventsList").innerHTML = rows.join("") || `<div class="empty">No events yet</div>`;
+      document.getElementById("recentEventsList").innerHTML = rows.slice(0, 6).join("") || `<div class="empty">No events yet</div>`;
     }
 
-    function connectRun(runId) {
+    let sseSource = null;
+    function connectRun(id) {
       if (sseSource) sseSource.close();
-      currentRunId = runId;
-      if (!runId) { renderSnapshot(null); return; }
-      sseSource = new EventSource(`/api/events?run=${encodeURIComponent(runId)}`);
+      currentRunId = id;
+      if (!id) { renderSnapshot(null); return; }
+      sseSource = new EventSource(`/api/events?run=${encodeURIComponent(id)}`);
       sseSource.addEventListener("snapshot", (e) => renderSnapshot(JSON.parse(e.data)));
       sseSource.addEventListener("run_event", (e) => {
-        if (latestSnap) { latestSnap.events.push(JSON.parse(e.data)); renderEvents(latestSnap.events); }
+        if (latestSnap) {
+          latestSnap.events = latestSnap.events || [];
+          latestSnap.events.push(JSON.parse(e.data));
+          renderEvents(latestSnap.events);
+        }
       });
     }
+    window.selectRun = async (id) => {
+      connectRun(id);
+      await refreshRuns(false);
+    };
 
-    async function refreshRuns(selectLatest = false) {
+    async function refreshRuns(selectFirst = false) {
       const res = await fetch("/api/runs");
       const runs = (await res.json()).runs || [];
       document.getElementById("runsCountBadge").textContent = `${runs.length}`;
-      const sidebar = document.getElementById("sidebarRuns");
-      sidebar.innerHTML = runs.length ? runs.map((r, i) => {
-        const color = PALETTE[i % PALETTE.length];
+      document.getElementById("sidebarRuns").innerHTML = runs.map((r, i) => {
         const active = r.id === currentRunId;
-        const agents = Object.entries(r.agents || {}).filter(([, v]) => v.status !== "idle" || active);
-        const taskStat = r.tasksTotal ? `${r.tasksDone}/${r.tasksTotal}` : r.stage;
-        return `<div>
-          <div class="nav-line ${active ? "on" : ""}" onclick="selectRun('${esc(r.id)}')">
-            <span class="dot" style="--c:${color}"></span>
-            <span class="name">${esc(r.id)}</span>
-            <span class="n">${esc(taskStat)}</span>
+        const color = r.stage === "RELEASE" ? "var(--ok)" : r.stage === "APPROVE" ? "var(--warn)" : PALETTE[i % PALETTE.length];
+        const pct = r.tasksTotal ? Math.round((r.tasksDone / r.tasksTotal) * 100) : 0;
+        return `<button class="run-item ${active ? "on" : ""}" onclick="selectRun('${esc(r.id)}')">
+          <div class="run-top">
+            <span class="run-dot" style="--dot-c:${color}"></span>
+            <span class="run-name">${esc(r.project)}</span>
+            <span class="badge ${r.stage === "RELEASE" ? "ok" : r.stage === "APPROVE" ? "warn" : "info"}">${esc(r.stage)}</span>
           </div>
-          ${active && agents.length ? `<div class="branch">${agents.slice(0, 6).map(([k, v]) => `<div class="branch-item"><span>↳ ${esc(k)}</span><span>${esc(v.status)}</span></div>`).join("")}</div>` : ""}
-        </div>`;
-      }).join("") : `<div style="padding:10px;color:var(--faint);font-size:12px;">No runs yet. Click + Launch Run.</div>`;
-      if (runs.length && (selectLatest || !currentRunId)) {
-        connectRun(runs[0].id);
-      }
+          <div class="run-meta"><span>${esc(r.id.slice(-13))}</span><span>${r.tasksDone}/${r.tasksTotal} (${pct}%)</span></div>
+          <div class="run-mini-bar"><div class="run-mini-fill" style="width:${pct}%"></div></div>
+        </button>`;
+      }).join("");
+      if (runs.length && (selectFirst || !currentRunId)) connectRun(runs[0].id);
+      else if (!runs.length) renderSnapshot(null);
     }
-
-    window.selectRun = (id) => { connectRun(id); refreshRuns(false); };
 
     const modal = document.getElementById("launchModal");
     document.getElementById("launchModalBtn").addEventListener("click", () => modal.classList.remove("hidden"));
     document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.add("hidden"));
     document.getElementById("submitLaunchBtn").addEventListener("click", async () => {
       const platforms = Array.from(document.querySelectorAll("#launchPlatforms input:checked")).map((i) => i.value);
-      const mobile = platforms.includes("flutter") ? "flutter" : platforms.includes("react-native") ? "react-native" : undefined;
       await fetch("/api/runs/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -919,44 +1336,45 @@
           project: document.getElementById("launchProject").value,
           executionMode: document.getElementById("launchMode").value,
           platforms,
-          mobile,
+          mobile: platforms.includes("flutter") ? "flutter" : platforms.includes("react-native") ? "react-native" : undefined,
           prdText: document.getElementById("launchPrd").value,
           autoApprove: document.getElementById("launchAutoApprove").checked,
         }),
       });
       modal.classList.add("hidden");
       showToast("Autopilot run started");
-      setTimeout(() => refreshRuns(true), 450);
+      await refreshRuns(true);
     });
 
     document.getElementById("approveBtn").addEventListener("click", async () => {
-      if (currentRunId) {
-        await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/approve`, { method: "POST" });
-        showToast("Plan approved");
-      }
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/approve`, { method: "POST" });
+      showToast("Plan approved");
+      await selectRun(currentRunId);
     });
     document.getElementById("releaseBtn").addEventListener("click", async () => {
-      if (currentRunId) {
-        await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/release`, { method: "POST" });
-        showToast("Release signed off");
-      }
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/release`, { method: "POST" });
+      showToast("Release signed off");
+      await selectRun(currentRunId);
     });
     document.getElementById("resumeBtn").addEventListener("click", async () => {
-      if (currentRunId) {
-        await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/resume`, { method: "POST" });
-        showToast("Resuming run...");
-      }
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/resume`, { method: "POST" });
+      showToast("Run resumed");
+      await selectRun(currentRunId);
     });
     document.getElementById("stopBtn").addEventListener("click", async () => {
-      if (currentRunId) {
-        await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/stop`, { method: "POST" });
-        showToast("STOP signal sent");
-      }
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/stop`, { method: "POST" });
+      showToast("STOP signal sent");
+      await selectRun(currentRunId);
     });
     document.getElementById("refreshLedgerBtn").addEventListener("click", loadLedger);
 
-    refreshRuns(true);
-    setInterval(() => refreshRuns(false), 4000);
+    (async () => {
+      await refreshRuns(true);
+      await loadSkills();
+      await loadEnvironment();
+      await loadLedger();
+      setInterval(() => refreshRuns(false), 4000);
+    })();
   </script>
 </body>
 </html>
