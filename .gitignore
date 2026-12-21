@@ -1,0 +1,25 @@
+# Node / TypeScript
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Environment & local state
+.env
+.env.local
+.env.*.local
+autopilot.yaml
+runs/
+.autopilot/
+
+# OS & editor
+.DS_Store
+*.swp
+*.swo

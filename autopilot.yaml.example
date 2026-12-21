@@ -1,0 +1,37 @@
+project: campus-canteen
+prd_path: examples/canteen-prd.md
+execution_mode: mock # sdk | cli | mock
+design_dir: "" # optional pre-built design folder (for demo / stage fallback)
+brand_colour: "#1C8A6A"
+brand_logo: ""
+
+budget:
+  max_parallel_dev_agents: 3
+  max_turns_per_task: 60
+  max_minutes_per_task: 30
+  max_fix_loops_per_bug: 3
+  max_total_loops: 5
+  max_parallel_testers: 2
+  max_usd_per_run: 40
+
+human_checkpoints:
+  - plan
+  - release
+
+demo_mode:
+  enabled: true
+  auto_approve_plan_after_min: 15
+  preset_colour: "#1C8A6A"
+  preset_style: "clean-cards"
+  skip_design_if_prebaked: true
+
+whatsapp:
+  control_dir: "./runs/control" # set to ~/Projects/abould-ops/control when Abould Ops is running
+  notify_on:
+    - human_wait
+    - bug
+    - stuck
+    - release_ready
+  target:
+    type: group
+    to: "<project group>"

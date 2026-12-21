@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Abould Autopilot Run State",
+  "type": "object",
+  "required": ["run", "stage", "loop", "agents", "tasks", "bugs", "budget", "awaiting_human"],
+  "additionalProperties": true,
+  "properties": {
+    "run": { "type": "string", "minLength": 3 },
+    "project": { "type": "string" },
+    "stage": {
+      "type": "string",
+      "enum": ["INTAKE", "PLAN", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE", "STOPPED", "FAILED"]
+    },
+    "loop": { "type": "integer", "minimum": 0 },
+    "agents": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["idle", "busy", "done", "failed"] },
+          "task": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "tasks": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "bugs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["owner", "loops", "severity"],
+        "properties": {
+          "owner": { "type": "string" },
+          "loops": { "type": "integer", "minimum": 0 },
+          "severity": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "required": ["usd", "minutes"],
+      "properties": {
+        "usd": { "type": "number", "minimum": 0 },
+        "minutes": { "type": "number", "minimum": 0 },
+        "tokens": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "awaiting_human": { "type": ["string", "null"] },
+    "blocked": { "type": ["string", "null"] }
+  }
+}

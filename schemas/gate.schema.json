@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Abould Autopilot Gate Output",
+  "type": "object",
+  "required": ["gate", "target", "pass", "checks", "feedback"],
+  "additionalProperties": true,
+  "properties": {
+    "gate": { "type": "string", "enum": ["plan", "contract", "task", "build", "release"] },
+    "target": { "type": "string" },
+    "pass": { "type": "boolean" },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "ok"],
+        "properties": {
+          "name": { "type": "string" },
+          "ok": { "type": "boolean" },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "feedback": { "type": "string" }
+  }
+}
