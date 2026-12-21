@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Abould Autopilot — UI Preview (Mock Data)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070909;
+      --panel: #0e1111;
+      --card: linear-gradient(180deg, #131717, #0d1010);
+      --line: #1d2222;
+      --line2: #2b3232;
+      --text: #f3f4f2;
+      --muted: #939a96;
+      --faint: #646b67;
+      --track: #151919;
+      --segOn: #202626;
+      --ok: #5fe08a;
+      --okbg: #102418;
+      --bad: #ff6b5b;
+      --badbg: #2d1412;
+      --warn: #f1c96b;
+      --warnbg: #2a2310;
+      --info: #73b7ff;
+      --infobg: #102033;
+      --accent: #1c8a6a;
+      --accent2: #23a882;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f4f5f3;
+      --panel: #ffffff;
+      --card: #ffffff;
+      --line: #e6e7e3;
+      --line2: #d4d6d0;
+      --text: #161817;
+      --muted: #626864;
+      --faint: #8e9490;
+      --track: #eff0ec;
+      --segOn: #ffffff;
+      --ok: #1f7a3f;
+      --okbg: #e7f6ec;
+      --bad: #b8371c;
+      --badbg: #fdebe7;
+      --warn: #946200;
+      --warnbg: #fcf2d8;
+      --info: #1759a8;
+      --infobg: #e8f1fc;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .app { display: grid; grid-template-columns: 288px minmax(0, 1fr); min-height: 100vh; }
+    @media (max-width: 980px) { .app { grid-template-columns: 1fr; } .side { position: static; height: auto; } }
+
+    .side {
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 6px 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+    .brand-left { display: flex; align-items: center; gap: 10px; font: 600 14px/1 var(--mono); }
+    .brand-dot {
+      width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-weight: 700;
+    }
+    .side-label {
+      font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--faint); padding: 8px 8px 4px; display: flex; justify-content: space-between; align-items: center;
+    }
+    #sidebarRuns { overflow-y: auto; flex: 1; min-height: 0; }
+    .nav-line {
+      display: flex; align-items: center; gap: 8px; border-radius: 9px;
+      padding: 8px 10px; cursor: pointer; color: var(--muted); font-size: 13px;
+    }
+    .nav-line:hover, .nav-line.on { background: var(--track); color: var(--text); }
+    .nav-line .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nav-line .n { font: 11px var(--mono); color: var(--faint); }
+    .branch { margin: 2px 0 8px 14px; border-left: 1px solid var(--line2); padding-left: 8px; font-size: 12px; color: var(--muted); }
+    .branch-item { padding: 3px 6px; display: flex; justify-content: space-between; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, var(--ok)); box-shadow: 0 0 8px var(--c, var(--ok)); }
+    .side-foot {
+      margin-top: auto; padding: 12px 6px 0; border-top: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--faint);
+    }
+
+    main { padding: 22px 26px 56px; min-width: 0; max-width: 1480px; width: 100%; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+    .crumb { color: var(--faint); font-size: 12px; }
+    h1 { margin: 2px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button, select, input, textarea {
+      font: inherit; font-size: 13px; border-radius: 9px;
+      border: 1px solid var(--line2); background: var(--panel); color: var(--text); padding: 7px 12px;
+    }
+    button { cursor: pointer; font-weight: 500; min-height: 34px; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent2); outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.approve { background: var(--okbg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
+    button.warn { background: var(--warnbg); border-color: var(--warn); color: var(--warn); font-weight: 600; }
+    button.danger { background: var(--badbg); border-color: var(--bad); color: var(--bad); }
+
+    .seg { display: inline-flex; flex-wrap: wrap; background: var(--track); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+    .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: 7px; font-size: 12px; min-height: 28px; }
+    .seg button.on { background: var(--segOn); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.16); }
+
+    .stage-wrap {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+      padding: 12px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .stage-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .stage-rail { display: flex; flex-wrap: wrap; gap: 6px; }
+    .stage-pill {
+      font: 11px var(--mono); padding: 4px 9px; border-radius: 6px;
+      border: 1px solid var(--line); color: var(--muted);
+    }
+    .stage-pill.done { color: var(--ok); background: var(--okbg); border-color: transparent; }
+    .stage-pill.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .stage-pill.halted { color: var(--bad); background: var(--badbg); border-color: transparent; }
+    .prog-bar { width: 100%; height: 8px; background: var(--track); border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width 0.25s ease; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
+    .kpi-val { font-size: 21px; font-weight: 650; margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .agent-fleet {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px; margin-bottom: 16px;
+    }
+    .agent-chip {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .agent-chip.busy { border-color: var(--warn); }
+    .agent-chip.done { border-color: rgba(95, 224, 138, 0.35); }
+    .agent-chip.failed { border-color: var(--bad); }
+    .agent-chip-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; margin-bottom: 16px; }
+    .grid-skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 980px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+      min-height: 180px;
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+      font-weight: 600; font-size: 13px;
+    }
+    .card {
+      background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge {
+      font: 11px var(--mono); padding: 2px 7px; border-radius: 5px;
+      background: var(--track); color: var(--muted); white-space: nowrap;
+    }
+    .badge.done, .badge.confirmed_fixed, .badge.fixed, .badge.ok { color: var(--ok); background: var(--okbg); }
+    .badge.in_progress, .badge.busy, .badge.warn { color: var(--warn); background: var(--warnbg); }
+    .badge.failed, .badge.parked, .badge.critical, .badge.high, .badge.bad { color: var(--bad); background: var(--badbg); }
+    .badge.info, .badge.queued { color: var(--info); background: var(--infobg); }
+
+    .gate-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .gate-pill { font: 10px var(--mono); padding: 2px 6px; border-radius: 4px; background: var(--okbg); color: var(--ok); }
+    .gate-pill.fail { background: var(--badbg); color: var(--bad); }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .events-list { font: 12px var(--mono); max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .ev-line { padding: 6px 8px; border-radius: 7px; background: var(--bg); border: 1px solid var(--line); display: grid; grid-template-columns: 68px 110px 1fr; gap: 8px; }
+    pre { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 440px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--faint); font-weight: 500; text-transform: uppercase; font-size: 11px; }
+    .pill-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+    .check-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line2); background: var(--bg); font-size: 12px; cursor: pointer; }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 60; padding: 10px 14px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--accent); color: var(--text); font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    .hidden { display: none !important; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: grid; place-items: center; padding: 20px; z-index: 50;
+    }
+    .modal {
+      background: var(--panel); border: 1px solid var(--line2); border-radius: 14px;
+      max-width: 700px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <div class="brand-left">
+          <div class="brand-dot">a</div>
+          <span>abould-autopilot</span>
+        </div>
+        <span class="badge warn">MOCK PREVIEW</span>
+      </div>
+      <div class="side-label"><span>Runs &amp; Pipeline</span><span class="num" id="runsCountBadge">0</span></div>
+      <div id="sidebarRuns"></div>
+      <div class="side-foot">
+        <span>v2.1 · Mock Looks</span>
+        <button id="themeBtn" title="Toggle theme">Theme</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="top">
+        <div>
+          <div class="crumb" id="crumb">Autopilot / —</div>
+          <h1 id="pageTitle">AI Command &amp; Skills Board (Preview)</h1>
+        </div>
+        <div class="actions">
+          <div class="seg" id="viewTabs">
+            <button data-tab="overview" class="on">Overview &amp; Agents</button>
+            <button data-tab="tasks">All Tasks</button>
+            <button data-tab="skills">Skills &amp; MCP</button>
+            <button data-tab="diffs">Diffs &amp; Plan</button>
+            <button data-tab="ledger">Ledger &amp; Events</button>
+          </div>
+          <button id="launchModalBtn" class="primary">+ Launch Run</button>
+          <button id="approveBtn" class="approve" disabled>Approve Plan</button>
+          <button id="releaseBtn" class="approve" disabled>Sign-Off Release</button>
+          <button id="resumeBtn" class="warn" disabled>Resume</button>
+          <button id="stopBtn" class="danger" disabled>STOP</button>
+        </div>
+      </div>
+
+      <section class="stage-wrap">
+        <div class="stage-row">
+          <div class="stage-rail" id="stageRail"></div>
+          <div class="actions" id="stageGatesRow"></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;">
+            <span id="progressSummary">No tasks queued yet</span>
+            <span class="num" id="progressPct">0%</span>
+          </div>
+          <div class="prog-bar"><div class="prog-fill" id="progressFill" style="width:0%"></div></div>
+        </div>
+      </section>
+
+      <section class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Stage / Verdict</div>
+          <div class="kpi-val num" id="kpiStage">—</div>
+          <div class="kpi-sub" id="kpiVerdict">Select or launch a run</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Tasks Completed</div>
+          <div class="kpi-val num" id="kpiTasks">0 / 0</div>
+          <div class="kpi-sub" id="kpiTasksSub">Waiting for tasks</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Before vs After</div>
+          <div class="kpi-val num" id="kpiSpeed">—</div>
+          <div class="kpi-sub">Wall clock vs manual estimate</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Code Reuse</div>
+          <div class="kpi-val num" id="kpiReuse">100%</div>
+          <div class="kpi-sub">Ponytail diff-hygiene score</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Spend / Tokens</div>
+          <div class="kpi-val num" id="kpiCost">$0.00</div>
+          <div class="kpi-sub" id="kpiTokens">0 tokens</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Bug Loop</div>
+          <div class="kpi-val num" id="kpiBugs">0 / 0</div>
+          <div class="kpi-sub" id="kpiLoop">Loop 0</div>
+        </div>
+      </section>
+
+      <div id="tab-overview">
+        <div class="side-label" style="padding:0 0 8px;"><span>All 9 Autonomous Agents</span><span class="num" id="activeAgentsBadge">0 active</span></div>
+        <section class="agent-fleet" id="agentFleet"></section>
+
+        <section class="grid-3">
+          <div class="panel">
+            <div class="panel-head"><span>Frontend · web/** / lib/**</span><span class="badge" id="badge-frontend">idle</span></div>
+            <div id="lane-frontend"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>Backend · api/** / functions/**</span><span class="badge" id="badge-backend">idle</span></div>
+            <div id="lane-backend"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>Data / Infra · db/** / prisma/**</span><span class="badge" id="badge-data">idle</span></div>
+            <div id="lane-data"></div>
+          </div>
+        </section>
+
+        <section class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><span>Bug Loop &amp; Owner Re-routing</span><span class="badge" id="bugCountBadge">0 bugs</span></div>
+            <div id="bugList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span id="inspectorTitle">Task Card, Report &amp; Gate Inspector</span><span class="badge" id="inspectorSub">Click any task</span></div>
+            <pre id="inspectorBody">Select any task card above or in All Tasks to inspect its card.md, report.json, test.log, and gate.json checks.</pre>
+          </div>
+        </section>
+      </div>
+
+      <div id="tab-tasks" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <span>All Run Tasks &amp; Ownership Controls</span>
+            <span class="badge" id="allTasksCountBadge">0 tasks</span>
+          </div>
+          <div class="toolbar">
+            <input id="taskSearchInput" placeholder="Search task ID, title, or requirement (R1)..." style="min-width:240px;flex:1;" />
+            <select id="taskStatusFilter">
+              <option value="all">All statuses</option>
+              <option value="queued">Queued</option>
+              <option value="in_progress">In Progress</option>
+              <option value="done">Done / Completed</option>
+              <option value="parked">Parked</option>
+              <option value="blocked">Blocked</option>
+              <option value="failed">Failed</option>
+            </select>
+            <select id="taskOwnerFilter">
+              <option value="all">All owners</option>
+              <option value="frontend">frontend</option>
+              <option value="backend">backend</option>
+              <option value="data">data</option>
+            </select>
+          </div>
+          <div style="overflow:auto;">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Title</th><th>Reqs</th><th>Owner</th><th>Status</th><th>Gate</th><th>Inspect</th></tr>
+              </thead>
+              <tbody id="allTasksBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-skills" class="hidden">
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-head">
+            <span>Abould Skill Ecosystem &amp; Installation Status</span>
+            <button id="syncSkillsBtn" class="primary">Sync / Install All Skills</button>
+          </div>
+          <div class="grid-skills" id="skillsGrid"></div>
+        </div>
+
+        <section class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><span>Registered Subagent Definitions</span><span class="badge" id="agentsRosterBadge">0</span></div>
+            <div style="overflow:auto;max-height:340px;">
+              <table>
+                <thead><tr><th>Agent</th><th>Skill Source</th><th>Claude Installed</th></tr></thead>
+                <tbody id="agentsRosterBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>Runtime, MCP Servers &amp; Required Env Keys</span><button id="refreshEnvBtn">Refresh</button></div>
+            <div id="envHealthBody" style="display:flex;flex-direction:column;gap:12px;"></div>
+          </div>
+        </section>
+      </div>
+
+      <div id="tab-diffs" class="hidden">
+        <section class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <span>Worktree Git Diff</span>
+              <div class="seg" id="diffOwnerSeg">
+                <button data-owner="frontend" class="on">wt/frontend</button>
+                <button data-owner="backend">wt/backend</button>
+                <button data-owner="data">wt/data</button>
+              </div>
+            </div>
+            <div class="kpi-sub" id="diffStat" style="margin-bottom:8px;"></div>
+            <pre id="diffBody">Select a run to inspect worktree diffs.</pre>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>Plan &amp; Owner Decision Sheet</span></div>
+            <pre id="planBody">No plan loaded.</pre>
+          </div>
+        </section>
+      </div>
+
+      <div id="tab-ledger" class="hidden">
+        <section class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><span>Live Event Stream (events.jsonl)</span><span class="badge" id="eventCountBadge">0</span></div>
+            <div class="events-list" id="eventsList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>Session Ledger (ledger.csv)</span><button id="refreshLedgerBtn">Refresh</button></div>
+            <div style="overflow:auto;max-height:360px;">
+              <table>
+                <thead><tr><th>Run</th><th>Adapter</th><th>Agent</th><th>Task</th><th>Reuse</th><th>Cost</th></tr></thead>
+                <tbody id="ledgerBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="launchModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="panel-head" style="margin-bottom:0;">
+        <span>Launch Mock Preview Run</span>
+        <button id="closeModalBtn">Close</button>
+      </div>
+      <div class="field">
+        <label>Project Name</label>
+        <input id="launchProject" value="campus-mart" />
+      </div>
+      <div class="field">
+        <label>Execution Adapter</label>
+        <select id="launchMode">
+          <option value="cli">Claude Code CLI (claude -p)</option>
+          <option value="sdk">Claude Agent SDK (query)</option>
+          <option value="antigravity">Antigravity Dispatch (.abould-dispatch)</option>
+          <option value="direct-api">Direct LLM API (Env Key: Anthropic / Gemini / OpenAI)</option>
+          <option value="mock">Mock Simulator</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Target Platforms &amp; Stack</label>
+        <div class="pill-checks" id="launchPlatforms">
+          <label class="check-chip"><input type="checkbox" value="web" checked /> Web (Next.js)</label>
+          <label class="check-chip"><input type="checkbox" value="backend" checked /> Backend API</label>
+          <label class="check-chip"><input type="checkbox" value="flutter" /> Flutter</label>
+          <label class="check-chip"><input type="checkbox" value="react-native" /> React Native / Expo</label>
+          <label class="check-chip"><input type="checkbox" value="android" /> Android</label>
+          <label class="check-chip"><input type="checkbox" value="ios" /> iOS</label>
+        </div>
+      </div>
+      <div class="field">
+        <label>PRD</label>
+        <textarea id="launchPrd" rows="4" placeholder="- R1: Auth&#10;- R2: Catalog..."></textarea>
+      </div>
+      <div class="actions" style="justify-content:flex-end;">
+        <label style="font-size:12px;color:var(--muted);"><input type="checkbox" id="launchAutoApprove" checked /> Auto-approve plan</label>
+        <button id="submitLaunchBtn" class="primary">Create Preview Run</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="skillModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="panel-head" style="margin-bottom:0;">
+        <span id="skillModalTitle">Skill Details</span>
+        <button id="closeSkillModalBtn">Close</button>
+      </div>
+      <pre id="skillModalBody">Loading...</pre>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const STAGES = ["INTAKE", "PLAN", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE"];
+    const ALL_AGENTS = ["planner", "designer", "architect", "frontend", "backend", "data", "integrator", "tester", "reporter"];
+    const PALETTE = ["#5fe08a", "#7c8cff", "#2fd4c0", "#ff8a3d", "#ff6fb5"];
+
+    let currentRunId = null;
+    let latestSnap = null;
+    let activeDiffOwner = "frontend";
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    });
+
+    function switchTab(tabName) {
+      document.querySelectorAll("#viewTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tabName));
+      ["overview", "tasks", "skills", "diffs", "ledger"].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
+      });
+      if (tabName === "diffs") loadDiff(activeDiffOwner);
+      if (tabName === "ledger") loadLedger();
+      if (tabName === "skills") { loadSkills(); loadEnvironment(); }
+    }
+
+    document.querySelectorAll("#viewTabs button").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll("#diffOwnerSeg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#diffOwnerSeg button").forEach((b) => b.classList.remove("on"));
+        btn.classList.add("on");
+        activeDiffOwner = btn.dataset.owner;
+        loadDiff(activeDiffOwner);
+      });
+    });
+
+    async function loadDiff(owner) {
+      if (!currentRunId) return;
+      const res = await fetch(`/api/diff?run=${encodeURIComponent(currentRunId)}&owner=${encodeURIComponent(owner)}`);
+      const d = await res.json();
+      document.getElementById("diffStat").textContent = d.stat || "";
+      document.getElementById("diffBody").textContent = d.diff || d.stat || "No diff";
+    }
+
+    async function loadLedger() {
+      const res = await fetch("/api/ledger");
+      const data = await res.json();
+      const tbody = document.getElementById("ledgerBody");
+      tbody.innerHTML = (data.entries || []).slice().reverse().map((e) => `<tr>
+        <td class="num">${esc(e.run_id)}</td>
+        <td>${esc(e.adapter)}</td>
+        <td>${esc(e.agent)}</td>
+        <td class="num">${esc(e.task)}</td>
+        <td class="num">${esc(e.reuse_pct)}%</td>
+        <td class="num">$${Number(e.cost_usd || 0).toFixed(2)}</td>
+      </tr>`).join("");
+    }
+
+    async function loadSkills() {
+      const res = await fetch("/api/skills");
+      const data = await res.json();
+      const skills = data.skills || [];
+      const agents = data.agents || [];
+
+      document.getElementById("skillsGrid").innerHTML = skills.map((s) => `
+        <div class="card" onclick="openSkillDoc('${esc(s.id)}')" style="margin-bottom:0;">
+          <div class="card-top">
+            <span style="font-weight:650;">${esc(s.name)}</span>
+            <span class="badge ${s.existsLocally ? "ok" : "bad"}">${esc(s.category)}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin:6px 0 8px;">${esc(s.description)}</div>
+          <div class="gate-row">
+            <span class="gate-pill ${s.existsLocally ? "" : "fail"}">${s.existsLocally ? "Local Repo" : "Missing"}</span>
+            <span class="gate-pill ${s.installedClaude ? "" : "fail"}">${s.installedClaude ? "Claude ✓" : "Claude ✕"}</span>
+            <span class="gate-pill ${s.installedAntigravity ? "" : "fail"}">${s.installedAntigravity ? "Antigravity ✓" : "Antigravity ✕"}</span>
+            ${s.agentsCount ? `<span class="badge">${s.agentsCount} subagents</span>` : ""}
+            ${s.hasHooks ? `<span class="badge info">Stop Hook</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("agentsRosterBadge").textContent = `${agents.length} agents`;
+      document.getElementById("agentsRosterBody").innerHTML = agents.map((a) => `<tr>
+        <td class="num">${esc(a.name)}</td>
+        <td><span class="badge">${esc(a.source)}</span></td>
+        <td><span class="badge ${a.installedClaude ? "ok" : "warn"}">${a.installedClaude ? "Installed" : "Not synced"}</span></td>
+      </tr>`).join("");
+    }
+
+    async function loadEnvironment() {
+      const res = await fetch("/api/environment");
+      const env = await res.json();
+      const toolBadges = Object.entries(env.tools || {}).map(([k, ok]) =>
+        `<span class="gate-pill ${ok ? "" : "fail"}">${esc(k)}: ${ok ? "ready" : "missing"}</span>`
+      ).join("");
+      const keyBadges = Object.entries(env.envKeys || {}).map(([k, ok]) =>
+        `<span class="gate-pill ${ok ? "" : "fail"}">${esc(k)}: ${ok ? "set" : "unset"}</span>`
+      ).join("");
+      const mcpBadges = (env.mcpServers || []).map((m) => `<span class="badge info">mcp:${esc(m)}</span>`).join(" ");
+      const tplBadges = (env.templates || []).map((t) => `<span class="badge ok">${esc(t)}</span>`).join(" ");
+
+      document.getElementById("envHealthBody").innerHTML = `
+        <div><div class="kpi-label" style="margin-bottom:6px;">Local CLI &amp; Mobile Toolchains</div><div class="gate-row">${toolBadges}</div></div>
+        <div><div class="kpi-label" style="margin-bottom:6px;">API &amp; Ops Env Keys (Mock Status)</div><div class="gate-row">${keyBadges}</div></div>
+        <div><div class="kpi-label" style="margin-bottom:6px;">Resolved Headless MCP Servers</div><div class="gate-row">${mcpBadges}</div></div>
+        <div><div class="kpi-label" style="margin-bottom:6px;">Available Stack Templates</div><div class="gate-row">${tplBadges}</div></div>
+      `;
+    }
+
+    window.openSkillDoc = async (skillId) => {
+      document.getElementById("skillModalTitle").textContent = `Skill: ${skillId}`;
+      document.getElementById("skillModal").classList.remove("hidden");
+      const res = await fetch(`/api/skills/doc?id=${encodeURIComponent(skillId)}`);
+      const data = await res.json();
+      document.getElementById("skillModalBody").textContent = data.content || "";
+    };
+
+    document.getElementById("syncSkillsBtn").addEventListener("click", async () => {
+      await fetch("/api/skills/install", { method: "POST" });
+      showToast("Mock: All skills & subagents synced!");
+      await loadSkills();
+    });
+    document.getElementById("refreshEnvBtn").addEventListener("click", loadEnvironment);
+    document.getElementById("closeSkillModalBtn").addEventListener("click", () => {
+      document.getElementById("skillModal").classList.add("hidden");
+    });
+
+    function renderAllTasksTable(tasks, gates) {
+      const query = (document.getElementById("taskSearchInput").value || "").toLowerCase().trim();
+      const statusF = document.getElementById("taskStatusFilter").value;
+      const ownerF = document.getElementById("taskOwnerFilter").value;
+
+      const filtered = tasks.filter((t) => {
+        if (statusF !== "all" && t.status !== statusF) return false;
+        if (ownerF !== "all" && t.owner !== ownerF) return false;
+        if (query) {
+          const hay = `${t.id} ${t.title} ${(t.reqs || []).join(" ")} ${(t.owns || []).join(" ")}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("allTasksCountBadge").textContent = `${filtered.length} / ${tasks.length} tasks`;
+      document.getElementById("allTasksBody").innerHTML = filtered.map((t) => {
+        const g = gates[t.id];
+        const gateBadge = g ? `<span class="badge ${g.pass ? "ok" : "bad"}">${g.pass ? "PASS" : "FAIL"}</span>` : `<span class="badge">—</span>`;
+        return `<tr>
+          <td class="num"><strong>${esc(t.id)}</strong></td>
+          <td>${esc(t.title)}<div style="font-size:11px;color:var(--faint);">${esc((t.owns || []).join(", "))}</div></td>
+          <td class="num">${esc((t.reqs || []).join(", ") || "—")}</td>
+          <td>
+            <select onchange="updateTask('${esc(t.id)}', null, this.value)" style="padding:3px 7px;font-size:11px;">
+              <option value="frontend" ${t.owner === "frontend" ? "selected" : ""}>frontend</option>
+              <option value="backend" ${t.owner === "backend" ? "selected" : ""}>backend</option>
+              <option value="data" ${t.owner === "data" ? "selected" : ""}>data</option>
+            </select>
+          </td>
+          <td>
+            <select onchange="updateTask('${esc(t.id)}', this.value, null)" style="padding:3px 7px;font-size:11px;">
+              <option value="queued" ${t.status === "queued" ? "selected" : ""}>queued</option>
+              <option value="in_progress" ${t.status === "in_progress" ? "selected" : ""}>in_progress</option>
+              <option value="done" ${t.status === "done" ? "selected" : ""}>done</option>
+              <option value="blocked" ${t.status === "blocked" ? "selected" : ""}>blocked</option>
+              <option value="parked" ${t.status === "parked" ? "selected" : ""}>parked</option>
+              <option value="failed" ${t.status === "failed" ? "selected" : ""}>failed</option>
+            </select>
+          </td>
+          <td>${gateBadge}</td>
+          <td><button onclick="inspectTask('${esc(t.id)}'); switchTab('overview');" style="padding:4px 9px;font-size:11px;">Inspect</button></td>
+        </tr>`;
+      }).join("");
+    }
+
+    window.updateTask = async (taskId, status, owner) => {
+      const body = {};
+      if (status) body.status = status;
+      if (owner) body.owner = owner;
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/tasks/${encodeURIComponent(taskId)}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      showToast(`Updated ${taskId}`);
+      await selectRun(currentRunId);
+    };
+
+    ["taskSearchInput", "taskStatusFilter", "taskOwnerFilter"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        if (latestSnap) renderAllTasksTable(latestSnap.tasks || [], latestSnap.gates || {});
+      });
+    });
+
+    function renderSnapshot(snap) {
+      latestSnap = snap;
+      const st = snap?.state;
+      document.getElementById("crumb").textContent = st ? `Preview / ${st.project} / ${st.run}` : "Preview / —";
+      document.getElementById("pageTitle").textContent = st ? `${st.project} — Command Center` : "AI Command & Skills Board";
+
+      const rail = document.getElementById("stageRail");
+      const cur = st?.stage || "";
+      const curIdx = STAGES.indexOf(cur);
+      rail.innerHTML = STAGES.map((s, idx) => {
+        let cls = "stage-pill";
+        if (cur === "STOPPED" || cur === "FAILED") {
+          if (idx === curIdx) cls += " halted";
+        } else if (s === cur) cls += " active";
+        else if (curIdx > idx || cur === "RELEASE") cls += " done";
+        return `<span class="${cls}">${s}</span>`;
+      }).join("");
+
+      const sg = snap?.stageGates || {};
+      document.getElementById("stageGatesRow").innerHTML = ["plan", "contract", "build"].map((g) => {
+        const res = sg[g];
+        if (!res) return `<span class="badge">${g}: pending</span>`;
+        return `<span class="badge ${res.pass ? "ok" : "bad"}">${g}: ${res.pass ? "PASS" : "FAIL"}</span>`;
+      }).join("");
+
+      const tasks = snap?.tasks || [];
+      const doneCount = tasks.filter((t) => t.status === "done").length;
+      const parkedCount = tasks.filter((t) => t.status === "parked" || t.status === "failed").length;
+      const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+      document.getElementById("progressSummary").textContent = `${doneCount} of ${tasks.length} tasks completed${parkedCount ? ` · ${parkedCount} parked` : ""}`;
+      document.getElementById("progressPct").textContent = `${pct}%`;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+
+      document.getElementById("kpiStage").textContent = st ? st.stage : "—";
+      document.getElementById("kpiVerdict").textContent = st?.awaiting_human
+        ? `Awaiting: ${st.awaiting_human}`
+        : st?.verdict ? `Verdict: ${st.verdict}` : "Active";
+      document.getElementById("kpiTasks").textContent = `${doneCount} / ${tasks.length}`;
+      document.getElementById("kpiTasksSub").textContent = `${pct}% complete`;
+
+      const m = snap?.metrics;
+      document.getElementById("kpiSpeed").textContent = m ? `${m.wall_clock_min}m vs ${m.estimated_human_min}m` : "—";
+      document.getElementById("kpiReuse").textContent = m ? `${m.avg_reuse_pct}%` : "100%";
+      document.getElementById("kpiCost").textContent = `$${Number(st?.budget?.usd ?? 0).toFixed(2)}`;
+      document.getElementById("kpiTokens").textContent = `${Number(st?.budget?.tokens ?? 0).toLocaleString()} tokens`;
+
+      const bugs = snap?.bugs || [];
+      const fixedCount = bugs.filter((b) => b.status === "fixed" || b.status === "confirmed_fixed").length;
+      document.getElementById("kpiBugs").textContent = `${fixedCount} / ${bugs.length}`;
+      document.getElementById("kpiLoop").textContent = `Loop ${st?.loop ?? 0}`;
+
+      document.getElementById("approveBtn").disabled = !(st && st.awaiting_human === "plan_approval");
+      document.getElementById("releaseBtn").disabled = !(st && st.awaiting_human === "release_approval");
+      document.getElementById("resumeBtn").disabled = !(st && ["STOPPED", "FAILED"].includes(st.stage));
+      document.getElementById("stopBtn").disabled = !(st && !["RELEASE", "STOPPED", "FAILED"].includes(st.stage));
+
+      let busyAgents = 0;
+      document.getElementById("agentFleet").innerHTML = ALL_AGENTS.map((name) => {
+        const a = st?.agents?.[name] || { status: "idle", task: null };
+        if (a.status === "busy") busyAgents += 1;
+        return `<div class="agent-chip ${esc(a.status)}">
+          <div class="agent-chip-top"><span>${esc(name)}</span><span class="badge ${esc(a.status)}">${esc(a.status)}</span></div>
+          <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.task || "standby")}</div>
+        </div>`;
+      }).join("");
+      document.getElementById("activeAgentsBadge").textContent = `${busyAgents} active`;
+
+      const gates = snap?.gates || {};
+      for (const owner of ["frontend", "backend", "data"]) {
+        const badge = document.getElementById(`badge-${owner}`);
+        const aState = st?.agents?.[owner]?.status || "idle";
+        badge.textContent = aState;
+        badge.className = `badge ${aState}`;
+        const el = document.getElementById(`lane-${owner}`);
+        const mine = tasks.filter((t) => t.owner === owner);
+        el.innerHTML = mine.length ? mine.map((t) => {
+          const g = gates[t.id];
+          const checks = g ? (g.checks || []).map((c) => `<span class="gate-pill ${c.ok ? "" : "fail"}">${esc(c.name)}</span>`).join("") : "";
+          return `<div class="card" onclick="inspectTask('${esc(t.id)}')">
+            <div class="card-top"><span class="num">${esc(t.id)}</span><span class="badge ${esc(t.status)}">${esc(t.status)}</span></div>
+            <div style="margin-top:4px;font-size:13px;">${esc(t.title)}</div>
+            ${checks ? `<div class="gate-row">${checks}</div>` : ""}
+          </div>`;
+        }).join("") : `<div style="color:var(--faint);font-size:12px;">No tasks queued</div>`;
+      }
+
+      document.getElementById("bugCountBadge").textContent = `${bugs.length} bugs`;
+      document.getElementById("bugList").innerHTML = bugs.length ? bugs.map((b) => `<div class="card">
+        <div class="card-top">
+          <span class="num">${esc(b.id)} · ${esc(b.finding)}</span>
+          <span class="badge ${esc(b.status)}">${esc(b.severity.toUpperCase())} · ${esc(b.status)}</span>
+        </div>
+        <div style="margin:4px 0;font-size:13px;">${esc(b.title || b.actual)}</div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
+          <span style="font-size:11px;color:var(--muted);">${esc(b.where)}</span>
+          <select onchange="rerouteBug('${esc(b.id)}', this.value)" style="padding:3px 8px;font-size:11px;">
+            <option value="frontend" ${b.owner === "frontend" ? "selected" : ""}>frontend</option>
+            <option value="backend" ${b.owner === "backend" ? "selected" : ""}>backend</option>
+            <option value="data" ${b.owner === "data" ? "selected" : ""}>data</option>
+          </select>
+        </div>
+      </div>`).join("") : `<div style="color:var(--faint);font-size:12px;">No bugs reported</div>`;
+
+      renderAllTasksTable(tasks, gates);
+      document.getElementById("planBody").textContent = [snap?.decisionSheet, snap?.planMd].filter(Boolean).join("\n\n---\n\n");
+      renderEvents(snap?.events || []);
+      if (tasks[0]) window.inspectTask(tasks[0].id);
+    }
+
+    window.inspectTask = (taskId) => {
+      if (!latestSnap) return;
+      document.getElementById("inspectorTitle").textContent = `Task ${taskId}`;
+      const gate = latestSnap.gates?.[taskId];
+      document.getElementById("inspectorSub").textContent = gate ? (gate.pass ? "GATE PASS" : "GATE FAIL") : "Pending";
+      const card = latestSnap.taskCards?.[taskId] || "";
+      const report = latestSnap.taskReports?.[taskId];
+      const testLog = latestSnap.taskLogs?.[taskId];
+      const sections = [card];
+      if (report) sections.push("--- report.json ---\n" + JSON.stringify(report, null, 2));
+      if (testLog) sections.push("--- test.log ---\n" + testLog.trim());
+      if (gate) sections.push("--- gate.json ---\n" + JSON.stringify(gate, null, 2));
+      document.getElementById("inspectorBody").textContent = sections.filter(Boolean).join("\n\n");
+    };
+
+    window.rerouteBug = async (bugId, owner) => {
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/bugs/${encodeURIComponent(bugId)}/reroute`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ owner }),
+      });
+      showToast(`Re-routed ${bugId} -> ${owner}`);
+    };
+
+    function renderEvents(events) {
+      document.getElementById("eventCountBadge").textContent = `${events.length}`;
+      document.getElementById("eventsList").innerHTML = [...events].reverse().map((ev) => {
+        const rest = { ...ev }; delete rest.t; delete rest.type;
+        return `<div class="ev-line"><span style="color:var(--faint);">${esc(ev.t || "")}</span><span style="color:var(--ok);">${esc(ev.type)}</span><span>${esc(JSON.stringify(rest))}</span></div>`;
+      }).join("");
+    }
+
+    window.selectRun = async (id) => {
+      currentRunId = id;
+      const snapRes = await fetch(`/api/state?run=${encodeURIComponent(id)}`);
+      const snap = await snapRes.json();
+      renderSnapshot(snap);
+      await refreshRuns(false);
+    };
+
+    async function refreshRuns(selectFirst = false) {
+      const res = await fetch("/api/runs");
+      const runs = (await res.json()).runs || [];
+      document.getElementById("runsCountBadge").textContent = `${runs.length}`;
+      document.getElementById("sidebarRuns").innerHTML = runs.map((r, i) => {
+        const color = PALETTE[i % PALETTE.length];
+        const active = r.id === currentRunId;
+        const agents = Object.entries(r.agents || {}).filter(([, v]) => v.status !== "idle" || active);
+        return `<div>
+          <div class="nav-line ${active ? "on" : ""}" onclick="selectRun('${esc(r.id)}')">
+            <span class="dot" style="--c:${color}"></span>
+            <span class="name">${esc(r.id)}</span>
+            <span class="n">${r.tasksDone}/${r.tasksTotal}</span>
+          </div>
+          ${active ? `<div class="branch">${agents.slice(0, 5).map(([k, v]) => `<div class="branch-item"><span>↳ ${esc(k)}</span><span>${esc(v.status)}</span></div>`).join("")}</div>` : ""}
+        </div>`;
+      }).join("");
+      if (runs.length && selectFirst) {
+        await window.selectRun(runs[0].id);
+      }
+    }
+
+    const modal = document.getElementById("launchModal");
+    document.getElementById("launchModalBtn").addEventListener("click", () => modal.classList.remove("hidden"));
+    document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.add("hidden"));
+    document.getElementById("submitLaunchBtn").addEventListener("click", async () => {
+      const platforms = Array.from(document.querySelectorAll("#launchPlatforms input:checked")).map((i) => i.value);
+      await fetch("/api/runs/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project: document.getElementById("launchProject").value,
+          executionMode: document.getElementById("launchMode").value,
+          platforms,
+          prdText: document.getElementById("launchPrd").value,
+          autoApprove: document.getElementById("launchAutoApprove").checked,
+        }),
+      });
+      modal.classList.add("hidden");
+      showToast("Preview run added!");
+      await refreshRuns(true);
+    });
+
+    document.getElementById("approveBtn").addEventListener("click", async () => {
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/approve`, { method: "POST" });
+      showToast("Plan approved!");
+      await selectRun(currentRunId);
+    });
+    document.getElementById("releaseBtn").addEventListener("click", async () => {
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/release`, { method: "POST" });
+      showToast("Release signed off!");
+      await selectRun(currentRunId);
+    });
+    document.getElementById("resumeBtn").addEventListener("click", async () => {
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/resume`, { method: "POST" });
+      showToast("Resumed run!");
+      await selectRun(currentRunId);
+    });
+    document.getElementById("stopBtn").addEventListener("click", async () => {
+      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/stop`, { method: "POST" });
+      showToast("Run stopped!");
+      await selectRun(currentRunId);
+    });
+    document.getElementById("refreshLedgerBtn").addEventListener("click", loadLedger);
+
+    (async () => {
+      await refreshRuns(true);
+      await loadSkills();
+      await loadEnvironment();
+      await loadLedger();
+    })();
+  </script>
+</body>
+</html>

@@ -357,13 +357,15 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
         const st = loadState(runDir);
         if (st.stage === "STOPPED" || st.stage === "FAILED") {
           st.blocked = null;
-          st.stage = "BUILD";
+          st.stage = fs.existsSync(path.join(runDir, "tasks.json")) ? "BUILD" : "PLAN";
           saveState(runDir, st);
         }
       } catch {
         // ignore
       }
-      void runAutopilot({ resumeDir: runDir, pollIntervalMs: 150 });
+      void runAutopilot({ resumeDir: runDir, pollIntervalMs: 150 }).catch((err) => {
+        console.error(`[abould-board] resume failed for ${runId}:`, err instanceof Error ? err.message : err);
+      });
       sendJson(res, 202, { ok: true, runId });
       return;
     }
@@ -481,6 +483,8 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
           stack,
           autoApprove: body.autoApprove ?? false,
           pollIntervalMs: 150,
+        }).catch((err) => {
+          console.error("[abould-board] runAutopilot error:", err instanceof Error ? err.message : err);
         });
         sendJson(res, 202, { ok: true, message: "Autopilot run started" });
       } catch (err) {
