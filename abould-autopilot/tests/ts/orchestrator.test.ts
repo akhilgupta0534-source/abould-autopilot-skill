@@ -361,7 +361,60 @@ test("Board server serves UI, state API, SSE stream, approve and STOP controls",
   try {
     const htmlRes = await fetch(`${baseUrl}/`);
     assert.equal(htmlRes.status, 200);
-    assert.ok((await htmlRes.text()).includes("Abould Autopilot"));
+    const html = await htmlRes.text();
+    assert.ok(html.includes("Abould Autopilot"));
+    assert.ok(html.includes("All 9 Autonomous Agents"));
+    assert.ok(html.includes("Skills &amp; MCP"));
+    assert.ok(html.includes("All Tasks"));
+
+    // Verify skills, skill doc, and environment endpoints
+    const skillsRes = await fetch(`${baseUrl}/api/skills`);
+    assert.equal(skillsRes.status, 200);
+    const skillsData = (await skillsRes.json()) as { skills: Array<{ id: string; installedClaude: boolean }>; agents: unknown[] };
+    assert.ok(skillsData.skills.some((s) => s.id === "abould-autopilot"));
+    assert.ok(skillsData.skills.some((s) => s.id === "abould-design"));
+    assert.ok(skillsData.skills.some((s) => s.id === "abould-autotest"));
+    assert.ok(skillsData.agents.length > 0);
+
+    const docRes = await fetch(`${baseUrl}/api/skills/doc?id=abould-autopilot`);
+    assert.equal(docRes.status, 200);
+    const docData = (await docRes.json()) as { content: string };
+    assert.ok(docData.content.includes("Abould Autopilot"));
+
+    const envRes = await fetch(`${baseUrl}/api/environment`);
+    assert.equal(envRes.status, 200);
+    const envData = (await envRes.json()) as { templates: string[]; tools: Record<string, boolean> };
+    assert.ok(envData.templates.includes("next-postgres"));
+    assert.ok(envData.templates.includes("flutter-firebase"));
+    assert.equal(envData.tools.node, true);
+
+    // Verify task status & owner management endpoint
+    fs.writeFileSync(
+      path.join(runDir, "tasks.json"),
+      JSON.stringify({
+        tasks: [
+          {
+            id: "T01",
+            title: "Setup schema",
+            owner: "data",
+            owns: ["db/**"],
+            reqs: ["R1"],
+            depends_on: [],
+            done_when: ["ok"],
+            status: "queued",
+          },
+        ],
+      }),
+    );
+    const taskUpdateRes = await fetch(`${baseUrl}/api/runs/${runId}/tasks/T01/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "done", owner: "backend" }),
+    });
+    assert.equal(taskUpdateRes.status, 200);
+    const updatedTaskData = (await taskUpdateRes.json()) as { task: { status: string; owner: string } };
+    assert.equal(updatedTaskData.task.status, "done");
+    assert.equal(updatedTaskData.task.owner, "backend");
 
     const runsRes = await fetch(`${baseUrl}/api/runs`);
     const runsData = (await runsRes.json()) as { runs: Array<{ id: string }> };
