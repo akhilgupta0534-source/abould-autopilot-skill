@@ -162,6 +162,8 @@ class TestGates(unittest.TestCase):
         self.assertFalse(checks["owns_only"])
         self.assertFalse(checks["no_skipped_tests"])
         self.assertFalse(checks["tests_rerun"])
+        self.assertIn("diff_stats", res)
+        self.assertIn("reuse_pct", res["diff_stats"])
 
     def test_route_bug_routes_confirmed_only_and_writes_scope(self) -> None:
         tasks_p = self._write(

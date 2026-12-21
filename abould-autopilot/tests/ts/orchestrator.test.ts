@@ -4,8 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createBoardServer } from "../../board/server.ts";
+import { runViaAntigravity } from "../../src/adapters/antigravity.ts";
 import { loadConfig } from "../../src/config.ts";
 import { computeMetrics, scrubSecrets } from "../../src/events.ts";
+import { appendLedgerEntry, readLedgerEntries } from "../../src/ledger.ts";
 import { runAutopilot } from "../../src/orchestrator.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "../../src/queue.ts";
 import type { BugRecord, TaskItem } from "../../src/types.ts";
@@ -64,6 +66,7 @@ test("buildFixTasksFromBugs puts critical bugs ahead of non-critical", () => {
 
 test("runAutopilot executes full end-to-end pipeline including bug loop and WhatsApp reporter", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "abould_e2e_"));
+  process.env.ABOULD_LEDGER_DIR = path.join(tmpDir, "ledger");
   try {
     const waDir = path.join(tmpDir, "wa-control");
     const cfgPath = path.join(tmpDir, "autopilot.yaml");
@@ -117,6 +120,66 @@ test("runAutopilot executes full end-to-end pipeline including bug loop and What
     fs.writeFileSync(path.join(runDir, "STOP"), "halt", "utf-8");
     const stopped = await runAutopilot({ resumeDir: runDir });
     assert.equal(stopped.state.stage, "RELEASE");
+
+    // Verify CSV ledger captured tasks
+    const ledger = readLedgerEntries(path.join(tmpDir, "ledger"));
+    assert.ok(ledger.length >= 5, `Expected >=5 ledger entries, got ${ledger.length}`);
+  } finally {
+    delete process.env.ABOULD_LEDGER_DIR;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Ledger scrubs secrets and Antigravity adapter completes dispatch roundtrip", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "abould_ag_"));
+  try {
+    appendLedgerEntry(
+      {
+        run_id: "r1",
+        started: new Date().toISOString(),
+        project: "demo",
+        adapter: "antigravity",
+        stage: "BUILD",
+        agent: "frontend",
+        task: "T01 sk-ant-secret1234567890abcdef",
+        cost_usd: 0.05,
+        turns: 1,
+        agent_min: 0.2,
+        tokens: 1000,
+        reuse_pct: 95,
+        tests: "pass",
+        level: "full",
+        model: "sonnet",
+      },
+      tmpDir,
+    );
+    const rows = readLedgerEntries(tmpDir);
+    assert.equal(rows.length, 1);
+    assert.ok(!rows[0].task.includes("sk-ant-"));
+    assert.ok(rows[0].task.includes("[REDACTED]"));
+
+    const dispatchPromise = runViaAntigravity(
+      {
+        role: "frontend",
+        modelTier: "sonnet",
+        allowedTools: ["Read"],
+        mcpServers: [],
+        cwd: tmpDir,
+        readPaths: [],
+        writePaths: [],
+        systemPrompt: "test",
+      },
+      "hello",
+      5000,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    const dispatchDir = path.join(tmpDir, ".abould-dispatch");
+    const reqFile = fs.readdirSync(dispatchDir).find((f) => f.endsWith(".request.json"))!;
+    const reqObj = JSON.parse(fs.readFileSync(path.join(dispatchDir, reqFile), "utf-8")) as { responsePath: string };
+    fs.writeFileSync(reqObj.responsePath, JSON.stringify({ ok: true, output: "done", tokens: 500, cost_usd: 0.01 }));
+    const res = await dispatchPromise;
+    assert.equal(res.ok, true);
+    assert.equal(res.tokens, 500);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -167,6 +230,24 @@ test("Board server serves UI, state API, SSE stream, approve and STOP controls",
     const stopRes = await fetch(`${baseUrl}/api/runs/${runId}/stop`, { method: "POST" });
     assert.equal(stopRes.status, 200);
     assert.ok(fs.existsSync(path.join(runDir, "STOP")));
+
+    // Verify bug re-route & ledger endpoints
+    fs.mkdirSync(path.join(runDir, "bugs"), { recursive: true });
+    fs.writeFileSync(
+      path.join(runDir, "bugs", "B01.json"),
+      JSON.stringify({ id: "B01", finding: "F-01", severity: "high", where: "/orders", steps: [], expected: "", actual: "", evidence: [], suspect_files: [], owner: "backend", loop: 1, status: "sent" }),
+    );
+    const rerouteRes = await fetch(`${baseUrl}/api/runs/${runId}/bugs/B01/reroute`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ owner: "frontend" }),
+    });
+    assert.equal(rerouteRes.status, 200);
+    const rerouted = JSON.parse(fs.readFileSync(path.join(runDir, "bugs", "B01.json"), "utf-8")) as { owner: string };
+    assert.equal(rerouted.owner, "frontend");
+
+    const ledgerRes = await fetch(`${baseUrl}/api/ledger`);
+    assert.equal(ledgerRes.status, 200);
 
     // Verify SSE endpoint returns initial snapshot
     const ctrl = new AbortController();
