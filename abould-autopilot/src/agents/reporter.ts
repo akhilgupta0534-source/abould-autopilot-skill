@@ -4,12 +4,31 @@ import path from "node:path";
 import { scrubSecrets } from "../events.ts";
 import type { AutopilotConfig } from "../types.ts";
 
-function resolveControlDir(rawDir?: string): string | null {
-  if (!rawDir) return null;
-  if (rawDir.startsWith("~/")) {
-    return path.join(os.homedir(), rawDir.slice(2));
+export function resolveControlDir(rawDir?: string, runDir?: string): string | null {
+  const envOverride = process.env.ABOULD_OPS_CONTROL_DIR;
+  if (envOverride && envOverride.trim()) {
+    return envOverride.startsWith("~/")
+      ? path.join(os.homedir(), envOverride.slice(2))
+      : path.resolve(envOverride);
   }
-  return path.resolve(rawDir);
+
+  const trimmed = (rawDir ?? "").trim();
+  if (trimmed && trimmed !== "auto" && trimmed !== "./runs/control") {
+    return trimmed.startsWith("~/")
+      ? path.join(os.homedir(), trimmed.slice(2))
+      : path.resolve(trimmed);
+  }
+
+  // Auto-discover active abould-ops control directory before falling back to runDir/control
+  const candidates = [
+    path.join(os.homedir(), "Projects", "abould-ops", "control"),
+    path.resolve(process.cwd(), "..", "abould-ops", "control"),
+    path.resolve(process.cwd(), "..", "..", "abould-ops", "control"),
+  ];
+  const existing = candidates.find((p) => fs.existsSync(p));
+  if (existing) return existing;
+
+  return runDir ? path.join(runDir, "control") : path.resolve("./runs/control");
 }
 
 /**
@@ -22,7 +41,8 @@ export function dispatchWhatsAppNotification(
   event: Record<string, unknown>,
 ): string | null {
   const wa = config.whatsapp;
-  if (!wa?.control_dir || !wa.notify_on?.length) return null;
+  if (!wa?.notify_on?.length) return null;
+  if (!wa.control_dir && !process.env.ABOULD_OPS_CONTROL_DIR) return null;
 
   const evType = String(event.type ?? "");
   if (!wa.notify_on.includes(evType as "human_wait" | "bug" | "stuck" | "release_ready")) {
@@ -46,10 +66,9 @@ export function dispatchWhatsAppNotification(
 
   if (!message) return null;
 
-  // Enforce strict PII/secret hygiene (strip phone numbers and secrets)
   const scrubbed = scrubSecrets(message).replace(/\+?\d[\d\s\-]{8,}\d/g, "[NUMBER_REDACTED]");
 
-  const targetDir = resolveControlDir(wa.control_dir) ?? path.join(runDir, "control");
+  const targetDir = resolveControlDir(wa.control_dir, runDir) ?? path.join(runDir, "control");
   fs.mkdirSync(targetDir, { recursive: true });
   const filename = `wa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.send.json`;
   const outPath = path.join(targetDir, filename);

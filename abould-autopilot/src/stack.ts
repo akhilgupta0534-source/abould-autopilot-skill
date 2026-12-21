@@ -158,3 +158,47 @@ export function regressionCommandFor(testPath: string, stack?: DetectedStack): s
   }
   return `npx playwright test ${clean}`;
 }
+
+export interface TemplateSelection {
+  templateName: "next-postgres" | "flutter-firebase" | "react-native-node";
+  templateDir: string;
+  schemaFile: "schema.prisma" | "firestore.rules" | "schema.json";
+  usesFirebase: boolean;
+}
+
+export function selectTemplateForStack(rootDir: string, stack?: StackConfig): TemplateSelection {
+  const platforms = new Set(stack?.platforms ?? []);
+  const mob = (stack?.mobile ?? "").toLowerCase();
+  const db = (stack?.database ?? "").toLowerCase();
+
+  if (platforms.has("flutter") || mob.includes("flutter")) {
+    const dir = path.join(rootDir, "templates", "flutter-firebase");
+    if (fs.existsSync(dir)) {
+      return {
+        templateName: "flutter-firebase",
+        templateDir: dir,
+        schemaFile: "firestore.rules",
+        usesFirebase: true,
+      };
+    }
+  }
+
+  if (platforms.has("react-native") || mob.includes("react-native") || mob.includes("expo")) {
+    const dir = path.join(rootDir, "templates", "react-native-node");
+    if (fs.existsSync(dir)) {
+      return {
+        templateName: "react-native-node",
+        templateDir: dir,
+        schemaFile: db.includes("firestore") ? "firestore.rules" : "schema.json",
+        usesFirebase: db.includes("firestore"),
+      };
+    }
+  }
+
+  return {
+    templateName: "next-postgres",
+    templateDir: path.join(rootDir, "templates", "next-postgres"),
+    schemaFile: db.includes("firestore") ? "firestore.rules" : "schema.prisma",
+    usesFirebase: db.includes("firestore"),
+  };
+}

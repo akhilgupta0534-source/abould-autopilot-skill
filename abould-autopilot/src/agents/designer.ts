@@ -1,13 +1,23 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { invokeAgent, loadPromptWithSafety } from "../agentRunner.ts";
 import { formatStackSummary } from "../stack.ts";
 import type { AgentRunResult, AgentSpec, AutopilotConfig } from "../types.ts";
 
+export function resolveDesignSkillPath(rootDir: string): string | null {
+  const candidates = [
+    path.resolve(rootDir, "..", "Abould-Design", "SKILL.md"),
+    path.join(os.homedir(), ".claude", "skills", "abould-design", "SKILL.md"),
+    path.join(os.homedir(), ".gemini", "config", "skills", "abould-design", "SKILL.md"),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
+
 export function buildDesignerSpec(rootDir: string, runDir: string, config?: AutopilotConfig): AgentSpec {
   const designDir = path.join(runDir, "design");
-  const siblingSkill = path.resolve(rootDir, "..", "Abould-Design", "SKILL.md");
-  const skillHint = fs.existsSync(siblingSkill) ? `Skill reference: ${siblingSkill}` : "Skill: abould-design";
+  const skillPath = resolveDesignSkillPath(rootDir);
+  const skillHint = skillPath ? `Skill reference: ${skillPath}` : "Skill: abould-design";
 
   const baseSystem = [
     "Invoke the `abould-design` skill non-interactively.",

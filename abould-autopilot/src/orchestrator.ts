@@ -14,7 +14,7 @@ import { loadConfig } from "./config.ts";
 import { computeMetrics, EventLogger } from "./events.ts";
 import { appendLedgerEntry } from "./ledger.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "./queue.ts";
-import { detectStackFromRepo, formatStackSummary, regressionCommandFor } from "./stack.ts";
+import { detectStackFromRepo, formatStackSummary, regressionCommandFor, selectTemplateForStack } from "./stack.ts";
 import { createInitialState, formatRunId, loadState, normalizePrdWithReqIds, saveState, setStage } from "./state.ts";
 import { renderTaskCard } from "./taskCard.ts";
 import type { AutopilotConfig, BugRecord, DevOwner, GateResult, PlatformKind, RunState, StackConfig, TaskItem } from "./types.ts";
@@ -410,14 +410,16 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     });
 
     const contractPromise = (async () => {
+      const schemaSelection = selectTemplateForStack(REPO_ROOT, config.stack);
       let cFeedback: string | undefined;
       for (let attempt = 1; attempt <= 3; attempt++) {
         const aRes = await runArchitect(REPO_ROOT, runDir, config, cFeedback);
         recordSpend(state, aRes.tokens, aRes.cost_usd, aRes.duration_min);
+        const schemaCandidate = path.join(runDir, "contracts", schemaSelection.schemaFile);
         const gateRun = runPythonGate("gate_contract.py", [
           "--openapi", path.join(runDir, "contracts", "openapi.yaml"),
           "--tasks", path.join(runDir, "tasks.json"),
-          "--schema", path.join(runDir, "contracts", "schema.prisma"),
+          "--schema", schemaCandidate,
           "--out", path.join(runDir, "contract_gate.json"),
         ]);
         events.emit("gate", { gate: "contract", attempt, pass: gateRun.exitCode === 0 });

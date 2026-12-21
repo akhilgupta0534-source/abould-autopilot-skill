@@ -1,8 +1,18 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { invokeAgent, loadPromptWithSafety } from "../agentRunner.ts";
 import { detectStackFromRepo, formatStackSummary, type DetectedStack } from "../stack.ts";
 import type { AgentRunResult, AgentSpec, AutopilotConfig } from "../types.ts";
+
+export function resolveQaSkillPath(rootDir: string): string | null {
+  const candidates = [
+    path.resolve(rootDir, "..", "Abould-QA-Skill", "abould-autotest", "SKILL.md"),
+    path.join(os.homedir(), ".claude", "skills", "abould-autotest", "SKILL.md"),
+    path.join(os.homedir(), ".gemini", "config", "skills", "abould-autotest", "SKILL.md"),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
 
 export function buildTesterSpec(
   rootDir: string,
@@ -12,8 +22,8 @@ export function buildTesterSpec(
 ): AgentSpec {
   const qaDir = path.join(runDir, "qa");
   const stack = detectedStack ?? detectStackFromRepo(path.join(runDir, "repo"), config?.stack);
-  const siblingQaSkill = path.resolve(rootDir, "..", "Abould-QA-Skill", "abould-autotest", "SKILL.md");
-  const skillHint = fs.existsSync(siblingQaSkill) ? `Skill reference: ${siblingQaSkill}` : "Skill: abould-autotest";
+  const skillPath = resolveQaSkillPath(rootDir);
+  const skillHint = skillPath ? `Skill reference: ${skillPath}` : "Skill: abould-autotest";
 
   const mcpServers = stack.hasWeb ? ["playwright"] : [];
   const allowedTools = ["Read", "Write", "Bash"];

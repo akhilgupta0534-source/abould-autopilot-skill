@@ -45,7 +45,7 @@ demo_mode:
   skip_design_if_prebaked: true
 
 whatsapp:
-  control_dir: "./runs/control" # set to ~/Projects/abould-ops/control when Abould Ops is running
+  control_dir: "auto" # uses ABOULD_OPS_CONTROL_DIR, ~/Projects/abould-ops/control if present, else runs/<run>/control
   notify_on:
     - human_wait
     - bug

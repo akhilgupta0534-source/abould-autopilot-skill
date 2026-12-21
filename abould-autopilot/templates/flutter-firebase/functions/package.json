@@ -1,0 +1,10 @@
+{
+  "name": "functions",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

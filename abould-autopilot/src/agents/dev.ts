@@ -43,10 +43,10 @@ export function buildDevSpec(
 
 function concretePathFromGlob(globPattern: string, owner: DevOwner, taskId: string): string {
   const clean = globPattern.replace(/\/\*+$/, "").replace(/\*+/g, "").replace(/\/+$/, "");
-  if (clean.endsWith(".tsx") || clean.endsWith(".ts") || clean.endsWith(".json") || clean.endsWith(".prisma")) {
+  if (/\.(tsx|ts|dart|json|prisma|rules|js)$/.test(clean)) {
     return clean;
   }
-  const ext = owner === "frontend" ? "tsx" : "ts";
+  const ext = clean.startsWith("lib") ? "dart" : owner === "frontend" ? "tsx" : "ts";
   return `${clean || owner}/${taskId.toLowerCase()}.${ext}`;
 }
 

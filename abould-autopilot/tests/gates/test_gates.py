@@ -106,6 +106,21 @@ class TestGates(unittest.TestCase):
         self.assertEqual(rc2, 1)
         self.assertFalse(res2["pass"])
 
+        # Firestore rules and JSON document schema should also pass contract gate
+        rules = self._write(
+            "contracts/firestore.rules",
+            "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /orders/{id} { allow read: if true; }\n  }\n}\n",
+        )
+        rc3, res3 = run_gate("gate_contract.py", ["--openapi", openapi, "--tasks", tasks_ok, "--schema", rules])
+        self.assertEqual(rc3, 0, res3)
+
+        doc_schema = self._write(
+            "contracts/schema.json",
+            json.dumps({"collections": {"Order": {"fields": ["id", "status"]}}}),
+        )
+        rc4, res4 = run_gate("gate_contract.py", ["--openapi", openapi, "--tasks", tasks_ok, "--schema", doc_schema])
+        self.assertEqual(rc4, 0, res4)
+
     def _init_worktree(self) -> tuple[str, str]:
         wt = os.path.join(self.tmp, "wt")
         os.makedirs(os.path.join(wt, "web/app/orders"), exist_ok=True)

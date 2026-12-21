@@ -6,15 +6,16 @@ import test from "node:test";
 import { createBoardServer } from "../../board/server.ts";
 import { runViaAntigravity } from "../../src/adapters/antigravity.ts";
 import { buildCliArgs } from "../../src/agentRunner.ts";
-import { buildDesignerSpec } from "../../src/agents/designer.ts";
-import { buildTesterSpec, writeQaProjectYaml } from "../../src/agents/tester.ts";
+import { buildDesignerSpec, resolveDesignSkillPath } from "../../src/agents/designer.ts";
+import { resolveControlDir } from "../../src/agents/reporter.ts";
+import { buildTesterSpec, resolveQaSkillPath, writeQaProjectYaml } from "../../src/agents/tester.ts";
 import { loadConfig } from "../../src/config.ts";
 import { computeMetrics, scrubSecrets } from "../../src/events.ts";
 import { appendLedgerEntry, readLedgerEntries } from "../../src/ledger.ts";
 import { normalizeAllowedTools, resolveMcpServers, writeMcpConfigFile } from "../../src/mcp.ts";
 import { parseCliArgs, runAutopilot } from "../../src/orchestrator.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "../../src/queue.ts";
-import { detectStackFromRepo, regressionCommandFor } from "../../src/stack.ts";
+import { detectStackFromRepo, regressionCommandFor, selectTemplateForStack } from "../../src/stack.ts";
 import type { BugRecord, TaskItem } from "../../src/types.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -142,6 +143,27 @@ test("runAutopilot rejects non-mock run when required_env_keys are missing", asy
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("Multi-stack templates, sibling skills discovery, and WhatsApp control_dir resolution work", () => {
+  const flutterSel = selectTemplateForStack(REPO_ROOT, { platforms: ["flutter", "backend"], mobile: "flutter", database: "firestore" });
+  assert.equal(flutterSel.templateName, "flutter-firebase");
+  assert.equal(flutterSel.schemaFile, "firestore.rules");
+  assert.ok(fs.existsSync(path.join(flutterSel.templateDir, "pubspec.yaml")));
+
+  const rnSel = selectTemplateForStack(REPO_ROOT, { platforms: ["react-native", "backend"], mobile: "expo" });
+  assert.equal(rnSel.templateName, "react-native-node");
+  assert.equal(rnSel.schemaFile, "schema.json");
+  assert.ok(fs.existsSync(path.join(rnSel.templateDir, "app.json")));
+
+  assert.ok(resolveDesignSkillPath(REPO_ROOT)?.endsWith("SKILL.md"));
+  assert.ok(resolveQaSkillPath(REPO_ROOT)?.endsWith("SKILL.md"));
+
+  process.env.ABOULD_OPS_CONTROL_DIR = "/tmp/custom-abould-ops-ctrl";
+  assert.equal(resolveControlDir("auto", "/tmp/run1"), "/tmp/custom-abould-ops-ctrl");
+  delete process.env.ABOULD_OPS_CONTROL_DIR;
+  const fallbackDir = resolveControlDir("./runs/control", "/tmp/run1");
+  assert.ok(fallbackDir?.endsWith("control"));
 });
 
 test("scrubSecrets redacts API keys", () => {
