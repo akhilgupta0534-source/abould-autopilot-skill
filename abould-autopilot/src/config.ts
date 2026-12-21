@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { AutopilotConfig, BudgetConfig } from "./types.ts";
+import type { AutopilotConfig, BudgetConfig, McpServerConfig, QaConfig, StackConfig } from "./types.ts";
 
 const DEFAULT_BUDGET: BudgetConfig = {
   max_parallel_dev_agents: 3,
@@ -148,15 +148,23 @@ export function loadConfig(configPath: string, overrides?: Partial<AutopilotConf
   const config: AutopilotConfig = {
     project: String(overrides?.project ?? raw.project ?? "abould-app"),
     prd_path: String(overrides?.prd_path ?? raw.prd_path ?? ""),
-    execution_mode: (overrides?.execution_mode ?? raw.execution_mode ?? "mock") as AutopilotConfig["execution_mode"],
+    execution_mode: (overrides?.execution_mode ?? raw.execution_mode ?? "cli") as AutopilotConfig["execution_mode"],
+    level: (overrides?.level ?? raw.level) as AutopilotConfig["level"],
+    api_provider: (overrides?.api_provider ?? raw.api_provider) as AutopilotConfig["api_provider"],
     design_dir: overrides?.design_dir ?? (raw.design_dir ? String(raw.design_dir) : undefined),
     brand_colour: raw.brand_colour ? String(raw.brand_colour) : "#1C8A6A",
     brand_logo: raw.brand_logo ? String(raw.brand_logo) : undefined,
+    stack: overrides?.stack ?? ((raw.stack as StackConfig | undefined) ?? undefined),
+    required_env_keys: Array.isArray(raw.required_env_keys)
+      ? raw.required_env_keys.map((k) => String(k))
+      : [],
+    qa: (raw.qa as QaConfig | undefined) ?? undefined,
+    mcp_servers: (raw.mcp_servers as Record<string, McpServerConfig> | undefined) ?? undefined,
     budget,
     human_checkpoints: Array.isArray(raw.human_checkpoints)
       ? (raw.human_checkpoints as Array<"plan" | "release">)
       : ["plan", "release"],
-    demo_mode: (raw.demo_mode as AutopilotConfig["demo_mode"]) ?? {},
+    demo_mode: (raw.demo_mode as AutopilotConfig["demo_mode"]) ?? { enabled: false },
     whatsapp: (raw.whatsapp as AutopilotConfig["whatsapp"]) ?? undefined,
   };
 

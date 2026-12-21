@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { regressionCommandFor, type DetectedStack } from "./stack.ts";
 import type { BugRecord, DevOwner, Severity, TaskItem, TasksDocument } from "./types.ts";
 
 const SEV_RANK: Record<Severity, number> = {
@@ -79,6 +80,7 @@ export class TaskQueue {
 export function buildFixTasksFromBugs(
   bugs: BugRecord[],
   existingTasks: TaskItem[],
+  stack?: DetectedStack,
 ): TaskItem[] {
   const activeBugs = bugs
     .filter((b) => b.owner !== "unclear" && b.status !== "confirmed_fixed" && b.status !== "parked")
@@ -116,7 +118,7 @@ export function buildFixTasksFromBugs(
         `Regression test passes: ${regTest}`,
         "All existing owner tests pass without skipping or deleting tests",
       ],
-      verify: [regTest.endsWith(".py") ? `python3 -m unittest ${regTest}` : `npx playwright test ${regTest}`],
+      verify: [regressionCommandFor(regTest, stack)],
       estimate_min: 20,
       status: "queued",
       bug_id: bug.id,

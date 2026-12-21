@@ -14,9 +14,10 @@ import { loadConfig } from "./config.ts";
 import { computeMetrics, EventLogger } from "./events.ts";
 import { appendLedgerEntry } from "./ledger.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "./queue.ts";
+import { detectStackFromRepo, formatStackSummary, regressionCommandFor } from "./stack.ts";
 import { createInitialState, formatRunId, loadState, normalizePrdWithReqIds, saveState, setStage } from "./state.ts";
 import { renderTaskCard } from "./taskCard.ts";
-import type { AutopilotConfig, BugRecord, DevOwner, GateResult, RunState, TaskItem } from "./types.ts";
+import type { AutopilotConfig, BugRecord, DevOwner, GateResult, PlatformKind, RunState, StackConfig, TaskItem } from "./types.ts";
 import { createAgentWorktrees, getHeadCommit } from "./worktrees.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -56,6 +57,7 @@ export interface OrchestratorOptions {
   autoApprove?: boolean;
   pollIntervalMs?: number;
   executionMode?: AutopilotConfig["execution_mode"];
+  stack?: StackConfig;
 }
 
 async function waitForPlanApproval(
@@ -167,7 +169,8 @@ async function executeTaskQueue(
           "--out", gateOutPath,
         ];
         if (task.regression_test && config.execution_mode !== "mock") {
-          gateArgs.push("--regression-test", `npx playwright test ${task.regression_test}`);
+          const detectedStack = detectStackFromRepo(path.join(runDir, "repo"), config.stack);
+          gateArgs.push("--regression-test", regressionCommandFor(task.regression_test, detectedStack));
         }
 
         const gateRun = runPythonGate("gate_task.py", gateArgs);
@@ -282,12 +285,25 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     config = loadConfig(opts.configPath, {
       ...(opts.prdPath ? { prd_path: opts.prdPath } : {}),
       ...(opts.executionMode ? { execution_mode: opts.executionMode } : {}),
+      ...(opts.stack ? { stack: opts.stack } : {}),
     });
+
+    const missingKeys = (config.required_env_keys ?? []).filter((k) => !process.env[k]);
+    if (missingKeys.length > 0 && config.execution_mode !== "mock") {
+      throw new Error(`Missing required environment keys (set in shell before starting): ${missingKeys.join(", ")}`);
+    }
+
     const runId = formatRunId(config.project);
     const baseRuns = opts.runsBaseDir ? path.resolve(opts.runsBaseDir) : path.join(REPO_ROOT, "runs");
     runDir = path.join(baseRuns, runId);
     fs.mkdirSync(runDir, { recursive: true });
-    fs.copyFileSync(path.resolve(opts.configPath), path.join(runDir, "autopilot.yaml"));
+    let cfgCopy = fs.readFileSync(path.resolve(opts.configPath), "utf-8");
+    if (opts.executionMode) {
+      cfgCopy = /^execution_mode:/m.test(cfgCopy)
+        ? cfgCopy.replace(/^execution_mode:.*$/m, `execution_mode: ${opts.executionMode}`)
+        : `${cfgCopy.trimEnd()}\nexecution_mode: ${opts.executionMode}\n`;
+    }
+    fs.writeFileSync(path.join(runDir, "autopilot.yaml"), cfgCopy, "utf-8");
 
     const prdAbs = path.resolve(config.prd_path);
     if (!fs.existsSync(prdAbs)) throw new Error(`PRD file not found: ${prdAbs}`);
@@ -295,8 +311,15 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     fs.writeFileSync(path.join(runDir, "prd.md"), normalized.text, "utf-8");
 
     state = createInitialState(runId, config.project);
+    if (config.stack) state.stack = config.stack;
     events = new EventLogger(runDir);
-    events.emit("stage", { stage: "INTAKE", reqs: normalized.reqIds.length });
+    events.emit("stage", {
+      stage: "INTAKE",
+      reqs: normalized.reqIds.length,
+      mode: config.execution_mode,
+      stack: formatStackSummary(config.stack),
+      missing_env_keys: missingKeys,
+    });
     setStage(runDir, state, "PLAN");
   }
 
@@ -554,7 +577,8 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       }
 
       const mainQueue = TaskQueue.fromFile(path.join(runDir, "tasks.json"));
-      const fixTasks = buildFixTasksFromBugs(activeBugs, mainQueue.all());
+      const detectedStack = detectStackFromRepo(repoDir, config.stack);
+      const fixTasks = buildFixTasksFromBugs(activeBugs, mainQueue.all(), detectedStack);
       // Append fix tasks into tasks.json so gate_task.py can validate owns globs
       const combinedDoc = { tasks: [...mainQueue.all().filter((t) => !t.bug_id), ...fixTasks] };
       fs.writeFileSync(path.join(runDir, "tasks.json"), JSON.stringify(combinedDoc, null, 2), "utf-8");
@@ -594,7 +618,7 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
   return { runDir, state };
 }
 
-function parseCliArgs(argv: string[]): OrchestratorOptions {
+export function parseCliArgs(argv: string[]): OrchestratorOptions {
   const opts: OrchestratorOptions = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -602,7 +626,13 @@ function parseCliArgs(argv: string[]): OrchestratorOptions {
     else if (arg === "--prd" && argv[i + 1]) opts.prdPath = argv[++i];
     else if (arg === "--resume" && argv[i + 1]) opts.resumeDir = argv[++i];
     else if (arg === "--runs-dir" && argv[i + 1]) opts.runsBaseDir = argv[++i];
-    else if (arg === "--auto-approve") opts.autoApprove = true;
+    else if (arg === "--mode" && argv[i + 1]) opts.executionMode = argv[++i] as AutopilotConfig["execution_mode"];
+    else if (arg === "--platforms" && argv[i + 1]) {
+      const platforms = argv[++i].split(",").map((s) => s.trim()).filter(Boolean) as PlatformKind[];
+      opts.stack = { ...(opts.stack ?? {}), platforms };
+    } else if (arg === "--mobile" && argv[i + 1]) {
+      opts.stack = { ...(opts.stack ?? {}), mobile: argv[++i] };
+    } else if (arg === "--auto-approve") opts.autoApprove = true;
   }
   return opts;
 }

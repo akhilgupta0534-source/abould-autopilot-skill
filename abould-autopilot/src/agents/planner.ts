@@ -1,14 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { invokeAgent, loadPromptWithSafety } from "../agentRunner.ts";
+import { formatStackSummary } from "../stack.ts";
 import type { AgentRunResult, AgentSpec, AutopilotConfig, TasksDocument } from "../types.ts";
 
-export function buildPlannerSpec(rootDir: string, runDir: string): AgentSpec {
+export function buildPlannerSpec(rootDir: string, runDir: string, config?: AutopilotConfig): AgentSpec {
+  const stackLine = config?.stack ? `\nConfigured tech stack: ${formatStackSummary(config.stack)}` : "";
   return {
     role: "planner",
     modelTier: "opus",
     allowedTools: ["Read", "Write", "WebSearch"],
     mcpServers: [],
+    mcpOverrides: config?.mcp_servers,
     cwd: runDir,
     readPaths: [path.join(runDir, "prd.md")],
     writePaths: [
@@ -16,7 +19,7 @@ export function buildPlannerSpec(rootDir: string, runDir: string): AgentSpec {
       path.join(runDir, "tasks.json"),
       path.join(runDir, "assumptions.md"),
     ],
-    systemPrompt: loadPromptWithSafety(rootDir, "planner.md", { run_dir: runDir }),
+    systemPrompt: loadPromptWithSafety(rootDir, "planner.md", { run_dir: runDir }) + stackLine,
   };
 }
 
@@ -26,9 +29,11 @@ export async function runPlanner(
   config: AutopilotConfig,
   gateFeedback?: string,
 ): Promise<AgentRunResult> {
-  const spec = buildPlannerSpec(rootDir, runDir);
+  const spec = buildPlannerSpec(rootDir, runDir, config);
   const prompt = [
     `Read ${path.join(runDir, "prd.md")}.`,
+    config.stack ? `Selected tech stack: ${formatStackSummary(config.stack)}.` : "",
+    config.required_env_keys?.length ? `Required env keys (by name only, never values): ${config.required_env_keys.join(", ")}.` : "",
     `Write ${path.join(runDir, "plan.md")}, ${path.join(runDir, "tasks.json")}, and ${path.join(runDir, "assumptions.md")}.`,
     gateFeedback ? `Fix these gate_plan.py issues:\n${gateFeedback}` : "",
   ].filter(Boolean).join("\n\n");

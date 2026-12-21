@@ -5,21 +5,143 @@ import path from "node:path";
 import test from "node:test";
 import { createBoardServer } from "../../board/server.ts";
 import { runViaAntigravity } from "../../src/adapters/antigravity.ts";
+import { buildCliArgs } from "../../src/agentRunner.ts";
+import { buildDesignerSpec } from "../../src/agents/designer.ts";
+import { buildTesterSpec, writeQaProjectYaml } from "../../src/agents/tester.ts";
 import { loadConfig } from "../../src/config.ts";
 import { computeMetrics, scrubSecrets } from "../../src/events.ts";
 import { appendLedgerEntry, readLedgerEntries } from "../../src/ledger.ts";
-import { runAutopilot } from "../../src/orchestrator.ts";
+import { normalizeAllowedTools, resolveMcpServers, writeMcpConfigFile } from "../../src/mcp.ts";
+import { parseCliArgs, runAutopilot } from "../../src/orchestrator.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "../../src/queue.ts";
+import { detectStackFromRepo, regressionCommandFor } from "../../src/stack.ts";
 import type { BugRecord, TaskItem } from "../../src/types.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 
-test("loadConfig parses autopilot.yaml.example", () => {
+test("loadConfig parses autopilot.yaml.example with real cli default and demo_mode off", () => {
   const cfg = loadConfig(path.join(REPO_ROOT, "autopilot.yaml.example"));
   assert.equal(cfg.project, "campus-canteen");
+  assert.equal(cfg.execution_mode, "cli");
+  assert.equal(cfg.demo_mode?.enabled, false);
+  assert.deepEqual(cfg.stack?.platforms, ["web", "backend"]);
   assert.equal(cfg.budget.max_parallel_dev_agents, 3);
   assert.equal(cfg.budget.max_fix_loops_per_bug, 3);
   assert.deepEqual(cfg.human_checkpoints, ["plan", "release"]);
+});
+
+test("CLI args pass systemPrompt, permission-mode, normalized MCP tools, and --mcp-config", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "abould_mcp_"));
+  try {
+    const cfg = loadConfig(path.join(REPO_ROOT, "autopilot.yaml.example"));
+    const designerSpec = buildDesignerSpec(REPO_ROOT, tmpDir, cfg);
+    const mcpServers = resolveMcpServers(designerSpec.mcpServers, tmpDir);
+    assert.ok(mcpServers.figma, "figma MCP server resolved");
+    const mcpPath = writeMcpConfigFile(tmpDir, "designer", mcpServers);
+    assert.ok(mcpPath && fs.existsSync(mcpPath));
+
+    const cliArgs = buildCliArgs(designerSpec, "Design screens", 25, mcpPath);
+    assert.ok(cliArgs.includes("--append-system-prompt"));
+    assert.ok(cliArgs.includes("--permission-mode"));
+    assert.ok(cliArgs.includes("--mcp-config"));
+    assert.ok(cliArgs.includes(mcpPath!));
+    const allowedIdx = cliArgs.indexOf("--allowedTools");
+    assert.ok(allowedIdx !== -1 && cliArgs[allowedIdx + 1].includes("mcp__figma__*"));
+    assert.deepEqual(normalizeAllowedTools(["PlaywrightMCP"], ["playwright"]), ["mcp__playwright__*"]);
+
+    const parsed = parseCliArgs(["--mode", "mock", "--platforms", "flutter,android,backend", "--mobile", "flutter", "--auto-approve"]);
+    assert.equal(parsed.executionMode, "mock");
+    assert.deepEqual(parsed.stack?.platforms, ["flutter", "android", "backend"]);
+    assert.equal(parsed.stack?.mobile, "flutter");
+    assert.equal(parsed.autoApprove, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Stack detection and QA config support Flutter/RN mobile builds without hardcoding localhost:3000", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "abould_mobile_"));
+  try {
+    const repoDir = path.join(tmpDir, "repo");
+    fs.mkdirSync(path.join(repoDir, "android"), { recursive: true });
+    fs.writeFileSync(path.join(repoDir, "pubspec.yaml"), "name: demo_app\ndependencies:\n  flutter:\n    sdk: flutter\n", "utf-8");
+
+    const detected = detectStackFromRepo(repoDir);
+    assert.equal(detected.mobileFramework, "flutter");
+    assert.equal(detected.hasMobile, true);
+    assert.equal(detected.hasWeb, false);
+    assert.ok(detected.platforms.includes("flutter"));
+    assert.ok(detected.platforms.includes("android"));
+
+    const cfgPath = path.join(tmpDir, "autopilot.yaml");
+    fs.writeFileSync(
+      cfgPath,
+      [
+        "project: mobile-demo",
+        "prd_path: examples/canteen-prd.md",
+        "execution_mode: cli",
+        "qa:",
+        '  target_url: "http://127.0.0.1:4100"',
+        '  android_build: "build/app/outputs/flutter-apk/app-debug.apk"',
+        '  emulator_id: "emulator-5554"',
+        "budget:",
+        "  max_parallel_dev_agents: 2",
+        "  max_turns_per_task: 20",
+        "  max_minutes_per_task: 10",
+        "  max_fix_loops_per_bug: 3",
+        "  max_total_loops: 5",
+        "  max_usd_per_run: 20",
+        "human_checkpoints: [plan, release]",
+      ].join("\n"),
+      "utf-8",
+    );
+    const cfg = loadConfig(cfgPath);
+    const yamlPath = writeQaProjectYaml(tmpDir, cfg, "http://127.0.0.1:4100", "audit", detected);
+    const yamlText = fs.readFileSync(yamlPath, "utf-8");
+    assert.ok(yamlText.includes("platforms: [flutter, android]"));
+    assert.ok(yamlText.includes("10.0.2.2:4100"));
+    assert.ok(!yamlText.includes("localhost:3000"));
+    assert.ok(yamlText.includes("emulator-5554"));
+    assert.ok(yamlText.includes("app-debug.apk"));
+
+    const testerSpec = buildTesterSpec(REPO_ROOT, tmpDir, cfg, detected);
+    assert.ok(testerSpec.systemPrompt.includes("flutter test"));
+    assert.equal(regressionCommandFor("test/orders_test.dart", detected), "flutter test test/orders_test.dart");
+    assert.equal(regressionCommandFor("flows/login.yaml", detected), "maestro test flows/login.yaml");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("runAutopilot rejects non-mock run when required_env_keys are missing", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "abould_env_"));
+  try {
+    const cfgPath = path.join(tmpDir, "autopilot.yaml");
+    fs.writeFileSync(
+      cfgPath,
+      [
+        "project: key-check",
+        `prd_path: ${path.join(REPO_ROOT, "examples", "canteen-prd.md")}`,
+        "execution_mode: cli",
+        "required_env_keys: [ABOULD_TEST_MISSING_SECRET_KEY]",
+        "budget:",
+        "  max_parallel_dev_agents: 2",
+        "  max_turns_per_task: 10",
+        "  max_minutes_per_task: 5",
+        "  max_fix_loops_per_bug: 2",
+        "  max_total_loops: 2",
+        "  max_usd_per_run: 10",
+        "human_checkpoints: [plan, release]",
+      ].join("\n"),
+      "utf-8",
+    );
+    await assert.rejects(
+      () => runAutopilot({ configPath: cfgPath, runsBaseDir: path.join(tmpDir, "runs") }),
+      /ABOULD_TEST_MISSING_SECRET_KEY/,
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test("scrubSecrets redacts API keys", () => {

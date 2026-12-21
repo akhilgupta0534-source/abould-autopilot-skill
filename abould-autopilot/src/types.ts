@@ -16,6 +16,36 @@ export type AgentRole = "planner" | "designer" | "architect" | DevOwner | "integ
 export type ExecutionMode = "sdk" | "cli" | "antigravity" | "direct-api" | "mock";
 export type IntensityLevel = "lite" | "full" | "ultra";
 export type Severity = "critical" | "high" | "medium" | "low";
+export type PlatformKind = "web" | "backend" | "flutter" | "react-native" | "android" | "ios";
+
+export interface StackConfig {
+  platforms?: PlatformKind[];
+  frontend?: string;
+  mobile?: string;
+  backend?: string;
+  database?: string;
+  orm?: string;
+  languages?: string[];
+}
+
+export interface QaConfig {
+  target_url?: string;
+  api_url?: string;
+  android_build?: string;
+  ios_build?: string;
+  emulator_id?: string;
+  simulator_id?: string;
+  test_cmd?: string;
+}
+
+export interface McpServerConfig {
+  type?: "stdio" | "http" | "sse";
+  command?: string;
+  args?: string[];
+  url?: string;
+  env?: Record<string, string>;
+  headers?: Record<string, string>;
+}
 
 export interface BudgetConfig {
   max_parallel_dev_agents: number;
@@ -36,6 +66,10 @@ export interface AutopilotConfig {
   design_dir?: string;
   brand_colour?: string;
   brand_logo?: string;
+  stack?: StackConfig;
+  required_env_keys?: string[];
+  qa?: QaConfig;
+  mcp_servers?: Record<string, McpServerConfig>;
   budget: BudgetConfig;
   human_checkpoints: Array<"plan" | "release">;
   demo_mode?: {
@@ -142,6 +176,7 @@ export interface RunState {
   verdict?: string;
   task_attempts?: Record<string, number>;
   gateBlocks?: number;
+  stack?: StackConfig;
 }
 
 export interface AgentRunResult {
@@ -162,4 +197,5 @@ export interface AgentSpec {
   readPaths: string[];
   writePaths: string[];
   systemPrompt: string;
+  mcpOverrides?: Record<string, McpServerConfig>;
 }

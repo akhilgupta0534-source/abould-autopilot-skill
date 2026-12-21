@@ -7,10 +7,45 @@
   "properties": {
     "project": { "type": "string", "minLength": 2 },
     "prd_path": { "type": "string", "minLength": 1 },
-    "execution_mode": { "type": "string", "enum": ["sdk", "cli", "mock"] },
+    "execution_mode": { "type": "string", "enum": ["sdk", "cli", "antigravity", "direct-api", "mock"] },
+    "level": { "type": "string", "enum": ["lite", "full", "ultra"] },
     "design_dir": { "type": "string" },
     "brand_colour": { "type": "string" },
     "brand_logo": { "type": "string" },
+    "stack": {
+      "type": "object",
+      "properties": {
+        "platforms": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["web", "backend", "flutter", "react-native", "android", "ios"] }
+        },
+        "frontend": { "type": "string" },
+        "mobile": { "type": "string" },
+        "backend": { "type": "string" },
+        "database": { "type": "string" },
+        "orm": { "type": "string" }
+      }
+    },
+    "required_env_keys": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "qa": {
+      "type": "object",
+      "properties": {
+        "target_url": { "type": "string" },
+        "api_url": { "type": "string" },
+        "android_build": { "type": "string" },
+        "ios_build": { "type": "string" },
+        "emulator_id": { "type": "string" },
+        "simulator_id": { "type": "string" },
+        "test_cmd": { "type": "string" }
+      }
+    },
+    "mcp_servers": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
     "budget": {
       "type": "object",
       "required": ["max_parallel_dev_agents", "max_turns_per_task", "max_minutes_per_task", "max_fix_loops_per_bug", "max_total_loops", "max_usd_per_run"],

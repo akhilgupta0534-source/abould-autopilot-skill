@@ -1,9 +1,28 @@
 project: campus-canteen
 prd_path: examples/canteen-prd.md
-execution_mode: mock # sdk | cli | mock
+execution_mode: cli # sdk | cli | antigravity | direct-api | mock
 design_dir: "" # optional pre-built design folder (for demo / stage fallback)
 brand_colour: "#1C8A6A"
 brand_logo: ""
+
+stack:
+  platforms: [web, backend] # add flutter, react-native, android, ios as needed
+  frontend: nextjs
+  mobile: none
+  backend: nextjs-api
+  database: postgresql
+  orm: prisma
+
+# Environment variable NAMES required before real runs start (never store values here)
+required_env_keys: []
+
+qa:
+  target_url: "http://127.0.0.1:3000"
+  api_url: "http://127.0.0.1:3000/api"
+  android_build: ""
+  ios_build: ""
+  emulator_id: ""
+  simulator_id: ""
 
 budget:
   max_parallel_dev_agents: 3
@@ -19,7 +38,7 @@ human_checkpoints:
   - release
 
 demo_mode:
-  enabled: true
+  enabled: false
   auto_approve_plan_after_min: 15
   preset_colour: "#1C8A6A"
   preset_style: "clean-cards"

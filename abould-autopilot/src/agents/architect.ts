@@ -1,16 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { invokeAgent, loadPromptWithSafety } from "../agentRunner.ts";
+import { formatStackSummary } from "../stack.ts";
 import { initGitRepoIfNeeded } from "../worktrees.ts";
 import type { AgentRunResult, AgentSpec, AutopilotConfig, TasksDocument } from "../types.ts";
 
-export function buildArchitectSpec(rootDir: string, runDir: string): AgentSpec {
+export function buildArchitectSpec(rootDir: string, runDir: string, config?: AutopilotConfig): AgentSpec {
   const contractsDir = path.join(runDir, "contracts");
+  const stackLine = config?.stack ? `\nConfigured tech stack: ${formatStackSummary(config.stack)}` : "";
   return {
     role: "architect",
     modelTier: "opus",
     allowedTools: ["Read", "Write", "Bash"],
     mcpServers: [],
+    mcpOverrides: config?.mcp_servers,
     cwd: runDir,
     readPaths: [
       path.join(runDir, "plan.md"),
@@ -23,7 +26,7 @@ export function buildArchitectSpec(rootDir: string, runDir: string): AgentSpec {
       path.join(contractsDir, "README.md"),
       path.join(runDir, "repo"),
     ],
-    systemPrompt: loadPromptWithSafety(rootDir, "architect.md", { run_dir: runDir }),
+    systemPrompt: loadPromptWithSafety(rootDir, "architect.md", { run_dir: runDir }) + stackLine,
   };
 }
 
@@ -45,7 +48,7 @@ export async function runArchitect(
   config: AutopilotConfig,
   gateFeedback?: string,
 ): Promise<AgentRunResult> {
-  const spec = buildArchitectSpec(rootDir, runDir);
+  const spec = buildArchitectSpec(rootDir, runDir, config);
   const contractsDir = path.join(runDir, "contracts");
   const repoDir = path.join(runDir, "repo");
   fs.mkdirSync(contractsDir, { recursive: true });

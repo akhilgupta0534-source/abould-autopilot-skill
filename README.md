@@ -18,6 +18,7 @@ flowchart LR
 | Directory | Tracked in Git | Upstream Source | Role |
 |---|---|---|---|
 | [`abould-autopilot/`](abould-autopilot/README.md) | Yes | [`personal-skills/development`](https://github.com/personal-skills/development) | State-machine orchestrator (`src/`), deterministic Python gates (`gates/`), SSE Live Board (`board/`), agent prompts, schemas, and `next-postgres` scaffold |
+| [`personal-skills/`](personal-skills/README.md) | Yes | Local custom skill | Unified UI skill combining `Abould-Design` quality floor, `Ponytail` reuse-first ladder, and automatic routing across GSAP, shadcn, 21st.dev, taste, shaders, and motion libraries |
 | `Abould-Design/` | No (`.gitignore`d local clone) | [`akhilgupta07as/Abould-Design`](https://github.com/akhilgupta07as/Abould-Design) | Product planner, plan verifier, and Figma MCP design pipeline (`abould-design`) |
 | `Abould-QA-Skill/` | No (`.gitignore`d local clone) | [`akhilgupta07as/Abould-QA-Skill`](https://github.com/akhilgupta07as/Abould-QA-Skill) | Autonomous multi-agent QA, finding verification, and regression suite (`abould-autotest`) |
 

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runViaAntigravity } from "./adapters/antigravity.ts";
 import { runViaDirectApi } from "./adapters/directApi.ts";
+import { normalizeAllowedTools, resolveMcpServers, writeMcpConfigFile } from "./mcp.ts";
 import type { AgentRunResult, AgentSpec, ExecutionMode } from "./types.ts";
 
 const MODEL_MAP: Record<AgentSpec["modelTier"], string> = {
@@ -25,6 +26,37 @@ export function loadPromptWithSafety(rootDir: string, promptFile: string, vars: 
   return text;
 }
 
+export function buildCliArgs(
+  spec: AgentSpec,
+  prompt: string,
+  maxTurns: number,
+  mcpConfigPath?: string | null,
+): string[] {
+  const args = [
+    "-p",
+    prompt,
+    "--output-format",
+    "json",
+    "--model",
+    MODEL_MAP[spec.modelTier],
+    "--max-turns",
+    String(maxTurns),
+    "--permission-mode",
+    process.env.ABOULD_CLAUDE_PERMISSION_MODE ?? "acceptEdits",
+  ];
+  if (spec.systemPrompt.trim()) {
+    args.push("--append-system-prompt", spec.systemPrompt);
+  }
+  const normalizedTools = normalizeAllowedTools(spec.allowedTools, spec.mcpServers);
+  if (normalizedTools.length > 0) {
+    args.push("--allowedTools", normalizedTools.join(","));
+  }
+  if (mcpConfigPath) {
+    args.push("--mcp-config", mcpConfigPath);
+  }
+  return args;
+}
+
 async function runViaSdk(spec: AgentSpec, prompt: string, maxTurns: number, timeoutMs: number): Promise<AgentRunResult> {
   const started = Date.now();
   try {
@@ -41,6 +73,8 @@ async function runViaSdk(spec: AgentSpec, prompt: string, maxTurns: number, time
     let output = "";
     let tokens = 0;
     let costUsd = 0;
+    const mcpServers = resolveMcpServers(spec.mcpServers, spec.cwd, spec.mcpOverrides);
+    const allowedTools = normalizeAllowedTools(spec.allowedTools, spec.mcpServers);
 
     try {
       for await (const msg of sdk.query({
@@ -49,7 +83,8 @@ async function runViaSdk(spec: AgentSpec, prompt: string, maxTurns: number, time
           cwd: spec.cwd,
           model: MODEL_MAP[spec.modelTier],
           systemPrompt: spec.systemPrompt,
-          allowedTools: spec.allowedTools,
+          allowedTools,
+          ...(Object.keys(mcpServers).length > 0 ? { mcpServers } : {}),
           maxTurns,
           abortController: controller,
         },
@@ -86,21 +121,11 @@ async function runViaSdk(spec: AgentSpec, prompt: string, maxTurns: number, time
 
 async function runViaCli(spec: AgentSpec, prompt: string, maxTurns: number, timeoutMs: number): Promise<AgentRunResult> {
   const started = Date.now();
-  return new Promise((resolve) => {
-    const args = [
-      "-p",
-      prompt,
-      "--output-format",
-      "json",
-      "--model",
-      MODEL_MAP[spec.modelTier],
-      "--max-turns",
-      String(maxTurns),
-    ];
-    if (spec.allowedTools.length > 0) {
-      args.push("--allowedTools", spec.allowedTools.join(","));
-    }
+  const mcpServers = resolveMcpServers(spec.mcpServers, spec.cwd, spec.mcpOverrides);
+  const mcpConfigPath = writeMcpConfigFile(spec.cwd, spec.role, mcpServers);
+  const args = buildCliArgs(spec, prompt, maxTurns, mcpConfigPath);
 
+  return new Promise((resolve) => {
     const child = spawn("claude", args, {
       cwd: spec.cwd,
       stdio: ["ignore", "pipe", "pipe"],
@@ -137,22 +162,25 @@ async function runViaCli(spec: AgentSpec, prompt: string, maxTurns: number, time
       let tokens = 0;
       let costUsd = 0;
       let resultText = stdout;
+      let isError = false;
       try {
         const parsed = JSON.parse(stdout) as Record<string, unknown>;
         resultText = String(parsed.result ?? stdout);
+        isError = parsed.is_error === true;
         const usage = (parsed.usage as Record<string, number> | undefined) ?? {};
         tokens = Number(usage.input_tokens ?? 0) + Number(usage.output_tokens ?? 0);
         costUsd = Number(parsed.total_cost_usd ?? 0);
       } catch {
         // plain output fallback
       }
+      const ok = code === 0 && !isError;
       resolve({
-        ok: code === 0,
+        ok,
         output: resultText,
         tokens,
         cost_usd: costUsd,
         duration_min: Number(((Date.now() - started) / 60000).toFixed(3)),
-        error: code === 0 ? undefined : stderr || `claude exited ${code}`,
+        error: ok ? undefined : stderr || resultText || `claude exited ${code}`,
       });
     });
   });

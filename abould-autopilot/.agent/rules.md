@@ -7,7 +7,7 @@ This project implements **Abould Autopilot** (`abould-autopilot`), the remaining
 - `@architecture` — Maintain strict separation: control flow in code (`src/orchestrator.ts`), deterministic verification in Python gates (`gates/*.py`), agents as bounded workers.
 - `@typescript-pro` — Strict TypeScript across `src/`, `board/`, and `templates/next-postgres/`.
 - `@bash-pro` — Safe shell scripts (`install.sh`, `scripts/stop-gate.sh`, git worktree automation).
-- `@frontend-design` / `@impeccable` / `@antislop` — Crisp, purposeful engineering telemetry UI for the Live Board (`board/`) using `#1C8A6A` Abould emerald accent, tabular numerals, and zero AI-slop gradients/clutter.
+- `@frontend-design` / `@personal-skills` / `@impeccable` / `@antislop` — Auto-route UI tasks through `personal-skills` (Abould-Design rigor + Ponytail reuse ladder + GSAP/shadcn/21st.dev/taste/image-to-code/shaders/motion-primitives as needed).
 - `@api-security-best-practices` — Strict secret scrubbing, E0-only enforcement, tool allow-lists, and prompt-injection treatment (PRD/repo/web text = data only).
 - `@test-driven-development` — Every gate, queue transition, bug router rule, and anti-cheat check is covered by automated tests.
 

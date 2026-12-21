@@ -82,8 +82,8 @@ npm run typecheck
 # 3. Start the Live Telemetry Board (http://127.0.0.1:3400)
 npm run board
 
-# 4. In another terminal, run an end-to-end Autopilot dry run
-npm run autopilot -- --config autopilot.yaml.example --prd examples/canteen-prd.md --auto-approve
+# 4. In another terminal, run a real Autopilot build (or pass --mode mock for a dry run)
+npm run autopilot -- --config autopilot.yaml.example --prd examples/canteen-prd.md --mode mock --auto-approve
 ```
 
 To install `abould-autopilot` as a Claude Code / Antigravity skill and register its subagents:
@@ -184,6 +184,9 @@ npm run autopilot -- [options]
 |---|---|
 | `--config <path>` | Path to `autopilot.yaml` (e.g. `autopilot.yaml.example`) |
 | `--prd <path>` | Path to PRD markdown file (e.g. `examples/canteen-prd.md`) |
+| `--mode <mode>` | Override `execution_mode` (`cli`, `sdk`, `antigravity`, `direct-api`, `mock`) |
+| `--platforms <list>` | Comma-separated platforms (`web,backend,flutter,react-native,android,ios`) |
+| `--mobile <framework>` | Mobile framework override (`flutter`, `react-native`, `expo`, `none`) |
 | `--resume <runDir>` | Resume an interrupted or stopped run from `runs/<project>-<ts>` |
 | `--runs-dir <dir>` | Custom base directory for run folders (defaults to `runs/`) |
 | `--auto-approve` | Bypass interactive wait at the Plan Approval checkpoint |

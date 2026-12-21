@@ -18,6 +18,10 @@ done
 
 cp "$src/skills/abould-autopilot-task-to-pr/SKILL.md" "$claude_pr_skill_dest/SKILL.md"
 
+if [ -d "$src/../personal-skills" ]; then
+  sh "$src/../personal-skills/install.sh"
+fi
+
 for f in "$src"/agents/abould-autopilot-*.md; do
   [ -e "$f" ] && cp "$f" "$claude_agent_dest/"
 done

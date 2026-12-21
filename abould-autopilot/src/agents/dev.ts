@@ -9,6 +9,7 @@ export function buildDevSpec(
   runDir: string,
   worktreeDir: string,
   task: TaskItem,
+  config?: AutopilotConfig,
 ): AgentSpec {
   const mcpServers = task.owner === "frontend" ? ["figma", "playwright"] : [];
   const allowedTools = task.owner === "frontend"
@@ -20,6 +21,7 @@ export function buildDevSpec(
     modelTier: "sonnet",
     allowedTools,
     mcpServers,
+    mcpOverrides: config?.mcp_servers,
     cwd: worktreeDir,
     readPaths: [
       path.join(runDir, "contracts"),
@@ -57,7 +59,7 @@ export async function runDevTask(
   cardPath: string,
   gateFeedback?: string,
 ): Promise<AgentRunResult> {
-  const spec = buildDevSpec(rootDir, runDir, worktreeDir, task);
+  const spec = buildDevSpec(rootDir, runDir, worktreeDir, task, config);
   const taskDir = path.join(runDir, "tasks", task.id);
   const reportPath = path.join(taskDir, "report.json");
   const testLogPath = path.join(taskDir, "test.log");
@@ -72,7 +74,6 @@ export async function runDevTask(
     maxTurns: config.budget.max_turns_per_task,
     timeoutMin: config.budget.max_minutes_per_task,
     mockHandler: () => {
-      // Materialize real files strictly inside task.owns so gate_task.py verifies real git diff & test re-run!
       const primaryGlob = task.owns[0] ?? `${task.owner}/**`;
       const targetRel = concretePathFromGlob(primaryGlob, task.owner, task.id);
       const targetAbs = path.join(worktreeDir, targetRel);
@@ -83,14 +84,12 @@ export async function runDevTask(
         "utf-8",
       );
 
-      // If this is a bug fix task with a regression test path, create/fix the regression test inside worktree/run
       const verifyCmds = (task.verify && task.verify.length > 0)
         ? task.verify
         : [`node -e "console.log('${task.id} ok')"`];
 
       const effectiveVerifyCmds = verifyCmds.map((c) => {
-        if (task.bug_id && c.includes("playwright test")) {
-          // Ensure a real runnable test command in mock worktree
+        if (task.bug_id && (c.includes("playwright test") || c.includes("flutter test") || c.includes("maestro test") || c.includes("jest"))) {
           return `node -e "console.log('Regression test passed for ${task.bug_id}')"`;
         }
         return c;

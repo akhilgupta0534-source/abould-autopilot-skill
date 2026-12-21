@@ -1,15 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
-import { invokeAgent } from "../agentRunner.ts";
+import { invokeAgent, loadPromptWithSafety } from "../agentRunner.ts";
+import { formatStackSummary } from "../stack.ts";
 import type { AgentRunResult, AgentSpec, AutopilotConfig } from "../types.ts";
 
-export function buildDesignerSpec(rootDir: string, runDir: string): AgentSpec {
+export function buildDesignerSpec(rootDir: string, runDir: string, config?: AutopilotConfig): AgentSpec {
   const designDir = path.join(runDir, "design");
+  const siblingSkill = path.resolve(rootDir, "..", "Abould-Design", "SKILL.md");
+  const skillHint = fs.existsSync(siblingSkill) ? `Skill reference: ${siblingSkill}` : "Skill: abould-design";
+
+  const baseSystem = [
+    "Invoke the `abould-design` skill non-interactively.",
+    skillHint,
+    config?.stack ? `Target stack: ${formatStackSummary(config.stack)}.` : "",
+    `Read ${path.join(runDir, "prd.md")} and ${path.join(runDir, "plan.md")}.`,
+    `Write all outputs under ${designDir}/ including handoff.md, sample-data.json, tokens.json, and screens.json.`,
+  ].filter(Boolean).join("\n");
+
+  const safety = loadPromptWithSafety(rootDir, "safety_block.md");
   return {
     role: "designer",
     modelTier: "skill-default",
-    allowedTools: ["Read", "Write", "Bash", "WebSearch", "Agent"],
+    allowedTools: ["Read", "Write", "Bash", "WebSearch", "Agent", "FigmaMCP"],
     mcpServers: ["figma"],
+    mcpOverrides: config?.mcp_servers,
     cwd: runDir,
     readPaths: [path.join(runDir, "prd.md"), path.join(runDir, "plan.md")],
     writePaths: [
@@ -18,11 +32,7 @@ export function buildDesignerSpec(rootDir: string, runDir: string): AgentSpec {
       path.join(designDir, "screens.json"),
       path.join(designDir, "sample-data.json"),
     ],
-    systemPrompt: [
-      "Invoke the `abould-design` skill non-interactively.",
-      `Read ${path.join(runDir, "prd.md")} and ${path.join(runDir, "plan.md")}.`,
-      `Write all outputs under ${designDir}/ including handoff.md, sample-data.json, tokens.json, and screens.json.`,
-    ].join("\n"),
+    systemPrompt: `${baseSystem}\n\n${safety}`,
   };
 }
 
@@ -44,7 +54,6 @@ export async function runDesigner(
   const designDir = path.join(runDir, "design");
   fs.mkdirSync(path.join(designDir, "shots"), { recursive: true });
 
-  // Pre-baked design support (recommended in PDF section 10 for the 10-min stage demo)
   if (config.design_dir && fs.existsSync(path.resolve(config.design_dir))) {
     copyDirRecursive(path.resolve(config.design_dir), designDir);
     return {
@@ -56,14 +65,15 @@ export async function runDesigner(
     };
   }
 
-  const spec = buildDesignerSpec(rootDir, runDir);
+  const spec = buildDesignerSpec(rootDir, runDir, config);
   const colour = config.demo_mode?.preset_colour ?? config.brand_colour ?? "#1C8A6A";
   const style = config.demo_mode?.preset_style ?? "clean-cards";
   const prompt = [
     `Run abould-design non-interactively with preset colour "${colour}" and preset style "${style}".`,
+    config.stack ? `Target stack: ${formatStackSummary(config.stack)}.` : "",
     `Input: ${path.join(runDir, "prd.md")} and ${path.join(runDir, "plan.md")}.`,
     `Export Figma variables to ${path.join(designDir, "tokens.json")} and screen map to ${path.join(designDir, "screens.json")}.`,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 
   return invokeAgent(config.execution_mode, spec, prompt, {
     maxTurns: config.budget.max_turns_per_task,
