@@ -12,6 +12,7 @@ import { runTester } from "./agents/tester.ts";
 import { checkBudgetAndStop, recordSpend } from "./budget.ts";
 import { loadConfig } from "./config.ts";
 import { computeMetrics, EventLogger } from "./events.ts";
+import { appendLedgerEntry } from "./ledger.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "./queue.ts";
 import { createInitialState, formatRunId, loadState, normalizePrdWithReqIds, saveState, setStage } from "./state.ts";
 import { renderTaskCard } from "./taskCard.ts";
@@ -54,6 +55,7 @@ export interface OrchestratorOptions {
   runsBaseDir?: string;
   autoApprove?: boolean;
   pollIntervalMs?: number;
+  executionMode?: AutopilotConfig["execution_mode"];
 }
 
 async function waitForPlanApproval(
@@ -181,12 +183,32 @@ async function executeTaskQueue(
         if (gateRun.exitCode === 0) {
           passed = true;
           baseCommits[owner] = getHeadCommit(worktrees[owner]);
+          const diffStats = (gateRun.result as unknown as { diff_stats?: { reuse_pct?: number } })?.diff_stats;
+          const reusePct = Number(diffStats?.reuse_pct ?? 100);
           events.emit("agent_done", {
             agent: owner,
             task: task.id,
             tokens: devRes.tokens,
             usd: devRes.cost_usd,
             min: devRes.duration_min,
+            reuse_pct: reusePct,
+          });
+          appendLedgerEntry({
+            run_id: state.run,
+            started: state.started_at,
+            project: state.project,
+            adapter: config.execution_mode,
+            stage: state.stage,
+            agent: owner,
+            task: task.id,
+            cost_usd: devRes.cost_usd,
+            turns: attempt,
+            agent_min: devRes.duration_min,
+            tokens: devRes.tokens,
+            reuse_pct: reusePct,
+            tests: "pass",
+            level: config.level ?? "full",
+            model: "sonnet",
           });
           break;
         }
@@ -257,7 +279,10 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     events.emit("resume", { stage: state.stage, loop: state.loop });
   } else {
     if (!opts.configPath) throw new Error("Either --config or --resume is required");
-    config = loadConfig(opts.configPath, opts.prdPath ? { prd_path: opts.prdPath } : undefined);
+    config = loadConfig(opts.configPath, {
+      ...(opts.prdPath ? { prd_path: opts.prdPath } : {}),
+      ...(opts.executionMode ? { execution_mode: opts.executionMode } : {}),
+    });
     const runId = formatRunId(config.project);
     const baseRuns = opts.runsBaseDir ? path.resolve(opts.runsBaseDir) : path.join(REPO_ROOT, "runs");
     runDir = path.join(baseRuns, runId);

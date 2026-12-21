@@ -1,0 +1,20 @@
+{
+  "name": "abould-autopilot",
+  "interface": {
+    "displayName": "Abould Autopilot"
+  },
+  "plugins": [
+    {
+      "name": "abould-autopilot",
+      "source": {
+        "source": "local",
+        "path": "."
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "NONE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

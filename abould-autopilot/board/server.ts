@@ -1,11 +1,13 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeMetrics, EventLogger } from "../src/events.ts";
+import { readLedgerEntries } from "../src/ledger.ts";
 import { runAutopilot } from "../src/orchestrator.ts";
 import { loadState, saveState } from "../src/state.ts";
-import type { BugRecord, GateResult, RunState, TaskItem } from "../src/types.ts";
+import type { BugRecord, DevOwner, ExecutionMode, GateResult, RunState, TaskItem } from "../src/types.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -16,6 +18,20 @@ function safeReadJson<T>(filePath: string, fallback: T): T {
     return JSON.parse(fs.readFileSync(filePath, "utf-8")) as T;
   } catch {
     return fallback;
+  }
+}
+
+export function getWorktreeDiff(runsDir: string, runId: string, owner: DevOwner): { ok: boolean; diff: string; stat: string } {
+  const wtDir = path.join(runsDir, runId, "repo-wt", owner);
+  if (!fs.existsSync(wtDir)) {
+    return { ok: false, diff: "", stat: `Worktree not created yet (${owner})` };
+  }
+  try {
+    const stat = execFileSync("git", ["diff", "--stat", "main..HEAD"], { cwd: wtDir, encoding: "utf-8" }).trim();
+    const diff = execFileSync("git", ["diff", "main..HEAD"], { cwd: wtDir, encoding: "utf-8" }).slice(0, 24_000);
+    return { ok: true, stat: stat || "No diff from main", diff: diff || "(empty diff)" };
+  } catch (err) {
+    return { ok: false, diff: "", stat: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -36,35 +52,66 @@ export function getRunSnapshot(runsDir: string, runId: string) {
     }
   }
 
-  const gates: Record<string, GateResult> = {};
+  const gates: Record<string, GateResult & { diff_stats?: { reuse_pct?: number; lines_added?: number } }> = {};
+  const taskCards: Record<string, string> = {};
   for (const t of tasksDoc.tasks) {
     const gPath = path.join(runDir, "tasks", t.id, "gate.json");
-    const g = safeReadJson<GateResult | null>(gPath, null);
+    const g = safeReadJson<(GateResult & { diff_stats?: { reuse_pct?: number; lines_added?: number } }) | null>(gPath, null);
     if (g) gates[t.id] = g;
+    const cPath = path.join(runDir, "tasks", t.id, "card.md");
+    if (fs.existsSync(cPath)) taskCards[t.id] = fs.readFileSync(cPath, "utf-8");
   }
 
   const logger = new EventLogger(runDir);
   const events = logger.readAll();
   const metrics = computeMetrics(events);
+  const reuseValues = Object.values(gates)
+    .map((g) => g.diff_stats?.reuse_pct)
+    .filter((n): n is number => typeof n === "number");
+  const avgReusePct = reuseValues.length
+    ? Math.round(reuseValues.reduce((a, b) => a + b, 0) / reuseValues.length)
+    : 100;
+
   const decisionSheetPath = path.join(runDir, "qa", "decision-sheet.md");
   const decisionSheet = fs.existsSync(decisionSheetPath)
     ? fs.readFileSync(decisionSheetPath, "utf-8")
     : "";
+  const planPath = path.join(runDir, "plan.md");
+  const planMd = fs.existsSync(planPath) ? fs.readFileSync(planPath, "utf-8") : "";
 
-  return { runId, state, tasks: tasksDoc.tasks, bugs, gates, events, metrics, decisionSheet };
+  return {
+    runId,
+    state,
+    tasks: tasksDoc.tasks,
+    taskCards,
+    bugs,
+    gates,
+    events,
+    metrics: { ...metrics, avg_reuse_pct: avgReusePct },
+    decisionSheet,
+    planMd,
+  };
 }
 
 export function listRuns(runsDir: string) {
   if (!fs.existsSync(runsDir)) return [];
   const entries = fs.readdirSync(runsDir, { withFileTypes: true }).filter((d) => d.isDirectory());
-  const out = entries
+  return entries
     .map((d) => {
       const state = safeReadJson<RunState | null>(path.join(runsDir, d.name, "state.json"), null);
       const mtime = fs.statSync(path.join(runsDir, d.name)).mtimeMs;
-      return { id: d.name, stage: state?.stage ?? "UNKNOWN", project: state?.project ?? d.name, mtime };
+      return {
+        id: d.name,
+        stage: state?.stage ?? "UNKNOWN",
+        project: state?.project ?? d.name,
+        usd: state?.budget?.usd ?? 0,
+        tokens: state?.budget?.tokens ?? 0,
+        awaiting_human: state?.awaiting_human ?? null,
+        agents: state?.agents ?? {},
+        mtime,
+      };
     })
     .sort((a, b) => b.mtime - a.mtime);
-  return out;
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
@@ -112,10 +159,15 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
       return;
     }
 
+    if (req.method === "GET" && pathname === "/api/ledger") {
+      sendJson(res, 200, { entries: readLedgerEntries() });
+      return;
+    }
+
     if (req.method === "GET" && pathname === "/api/state") {
       const runId = url.searchParams.get("run") || listRuns(runsDir)[0]?.id;
       if (!runId) {
-        sendJson(res, 200, { runId: null, state: null, tasks: [], bugs: [], gates: {}, events: [], metrics: null });
+        sendJson(res, 200, { runId: null, state: null, tasks: [], taskCards: {}, bugs: [], gates: {}, events: [], metrics: null });
         return;
       }
       const snap = getRunSnapshot(runsDir, runId);
@@ -124,6 +176,17 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
         return;
       }
       sendJson(res, 200, snap);
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/api/diff") {
+      const runId = url.searchParams.get("run") || listRuns(runsDir)[0]?.id;
+      const owner = (url.searchParams.get("owner") || "frontend") as DevOwner;
+      if (!runId || !["frontend", "backend", "data"].includes(owner)) {
+        sendJson(res, 400, { error: "Valid run and owner (frontend|backend|data) required" });
+        return;
+      }
+      sendJson(res, 200, getWorktreeDiff(runsDir, runId, owner));
       return;
     }
 
@@ -185,6 +248,27 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
       return;
     }
 
+    const releaseMatch = pathname.match(/^\/api\/runs\/([^/]+)\/release$/);
+    if (req.method === "POST" && releaseMatch) {
+      const runId = decodeURIComponent(releaseMatch[1]);
+      const runDir = path.join(runsDir, runId);
+      if (!fs.existsSync(runDir)) {
+        sendJson(res, 404, { error: "Run not found" });
+        return;
+      }
+      fs.writeFileSync(path.join(runDir, "RELEASED"), new Date().toISOString(), "utf-8");
+      try {
+        const st = loadState(runDir);
+        st.awaiting_human = null;
+        saveState(runDir, st);
+        new EventLogger(runDir).emit("human_ok", { what: "release_approval" });
+      } catch {
+        // ignore
+      }
+      sendJson(res, 200, { ok: true, runId });
+      return;
+    }
+
     const stopMatch = pathname.match(/^\/api\/runs\/([^/]+)\/stop$/);
     if (req.method === "POST" && stopMatch) {
       const runId = decodeURIComponent(stopMatch[1]);
@@ -198,22 +282,71 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
       return;
     }
 
+    const rerouteMatch = pathname.match(/^\/api\/runs\/([^/]+)\/bugs\/([^/]+)\/reroute$/);
+    if (req.method === "POST" && rerouteMatch) {
+      const runId = decodeURIComponent(rerouteMatch[1]);
+      const bugId = decodeURIComponent(rerouteMatch[2]);
+      const bugPath = path.join(runsDir, runId, "bugs", `${bugId}.json`);
+      if (!fs.existsSync(bugPath)) {
+        sendJson(res, 404, { error: "Bug not found" });
+        return;
+      }
+      const body = JSON.parse((await readBody(req)) || "{}") as { owner?: DevOwner };
+      if (!body.owner || !["frontend", "backend", "data"].includes(body.owner)) {
+        sendJson(res, 400, { error: "Invalid owner" });
+        return;
+      }
+      const bug = JSON.parse(fs.readFileSync(bugPath, "utf-8")) as BugRecord;
+      bug.owner = body.owner;
+      bug.routing_reason = "Manually re-routed from control board";
+      fs.writeFileSync(bugPath, JSON.stringify(bug, null, 2), "utf-8");
+      new EventLogger(path.join(runsDir, runId)).emit("bug_rerouted", { id: bugId, owner: body.owner });
+      sendJson(res, 200, { ok: true, bug });
+      return;
+    }
+
     if (req.method === "POST" && pathname === "/api/runs/start") {
       try {
         const bodyRaw = await readBody(req);
-        const body = bodyRaw ? (JSON.parse(bodyRaw) as { configPath?: string; prdPath?: string; autoApprove?: boolean }) : {};
-        const configPath = body.configPath
+        const body = bodyRaw
+          ? (JSON.parse(bodyRaw) as {
+              configPath?: string;
+              prdPath?: string;
+              prdText?: string;
+              project?: string;
+              executionMode?: ExecutionMode;
+              autoApprove?: boolean;
+            })
+          : {};
+
+        let configPath = body.configPath
           ? path.resolve(PROJECT_ROOT, body.configPath)
           : path.join(PROJECT_ROOT, "autopilot.yaml.example");
-        const prdPath = body.prdPath
+        let prdPath = body.prdPath
           ? path.resolve(PROJECT_ROOT, body.prdPath)
           : path.join(PROJECT_ROOT, "examples", "canteen-prd.md");
 
-        // Launch orchestrator asynchronously so SSE immediately picks up the new run
+        if (body.prdText && body.prdText.trim()) {
+          const customDir = path.join(runsDir, ".custom-launch");
+          fs.mkdirSync(customDir, { recursive: true });
+          prdPath = path.join(customDir, `prd-${Date.now()}.md`);
+          fs.writeFileSync(prdPath, body.prdText, "utf-8");
+        }
+        if (body.project && body.project.trim()) {
+          const baseCfg = fs.readFileSync(configPath, "utf-8");
+          const customCfgDir = path.join(runsDir, ".custom-launch");
+          fs.mkdirSync(customCfgDir, { recursive: true });
+          const customCfgPath = path.join(customCfgDir, `cfg-${Date.now()}.yaml`);
+          const replaced = baseCfg.replace(/^project:.*$/m, `project: ${body.project.trim()}`);
+          fs.writeFileSync(customCfgPath, replaced, "utf-8");
+          configPath = customCfgPath;
+        }
+
         void runAutopilot({
           configPath,
           prdPath,
           runsBaseDir: runsDir,
+          executionMode: body.executionMode,
           autoApprove: body.autoApprove ?? false,
           pollIntervalMs: 150,
         });
@@ -233,6 +366,6 @@ if (isMain) {
   const port = Number(process.env.PORT ?? 3400);
   const server = createBoardServer();
   server.listen(port, "127.0.0.1", () => {
-    console.log(`[abould-board] Live telemetry board listening at http://127.0.0.1:${port}`);
+    console.log(`[abould-board] Interactive control board listening at http://127.0.0.1:${port}`);
   });
 }

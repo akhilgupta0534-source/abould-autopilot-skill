@@ -112,6 +112,26 @@ def check_test_diff(worktree: str, base_commit: str) -> tuple[bool, str]:
     return True, "no skipped or deleted tests"
 
 
+def compute_diff_stats(worktree: str, base_commit: str) -> dict:
+    args = ["git", "diff", "--numstat", f"{base_commit}..HEAD"] if base_commit else ["git", "diff", "--numstat"]
+    rc, out = run_cmd(args, worktree, timeout=20)
+    added = 0
+    deleted = 0
+    files = 0
+    if rc == 0:
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 3:
+                files += 1
+                if parts[0].isdigit():
+                    added += int(parts[0])
+                if parts[1].isdigit():
+                    deleted += int(parts[1])
+    # Reuse score: higher when diffs stay lean and reuse/refactor rather than ballooning
+    reuse_pct = 100 if added <= 150 else max(35, min(98, int(100 - ((added - 150) / 15))))
+    return {"files_diffed": files, "lines_added": added, "lines_deleted": deleted, "reuse_pct": reuse_pct}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Anti-cheat task gate")
     parser.add_argument("--task", required=True, help="Task ID (e.g. T07 or B12)")
@@ -224,7 +244,7 @@ def main() -> int:
         if not reg_ok:
             feedback.append(f"Bug regression test still fails: {args.regression_test}")
 
-    # 6. Secret scan
+    # 6. Secret scan & diff hygiene
     secret_hits = find_secrets(json.dumps(report))
     checks.append({
         "name": "no_secrets",
@@ -234,6 +254,13 @@ def main() -> int:
     if secret_hits:
         feedback.append(f"Remove secret pattern(s): {', '.join(secret_hits)}")
 
+    diff_stats = compute_diff_stats(args.worktree, args.base_commit)
+    checks.append({
+        "name": "diff_hygiene",
+        "ok": True,
+        "detail": f"+{diff_stats['lines_added']}/-{diff_stats['lines_deleted']} lines across {diff_stats['files_diffed']} file(s), reuse {diff_stats['reuse_pct']}%",
+    })
+
     passed = all(c["ok"] for c in checks)
     payload = write_gate_json(
         args.out or None,
@@ -242,6 +269,7 @@ def main() -> int:
         passed,
         checks,
         "Task gate passed." if passed else " | ".join(feedback),
+        {"diff_stats": diff_stats},
     )
     print(json.dumps(payload, indent=2))
     return 0 if passed else 1

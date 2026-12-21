@@ -1,3 +1,7 @@
+# Local-only sibling repo clones
+Abould-Design/
+Abould-QA-Skill/
+
 # Node / TypeScript
 node_modules/
 dist/

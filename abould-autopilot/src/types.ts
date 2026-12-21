@@ -13,7 +13,8 @@ export type StageName =
 
 export type DevOwner = "frontend" | "backend" | "data";
 export type AgentRole = "planner" | "designer" | "architect" | DevOwner | "integrator" | "tester" | "reporter";
-export type ExecutionMode = "sdk" | "cli" | "mock";
+export type ExecutionMode = "sdk" | "cli" | "antigravity" | "direct-api" | "mock";
+export type IntensityLevel = "lite" | "full" | "ultra";
 export type Severity = "critical" | "high" | "medium" | "low";
 
 export interface BudgetConfig {
@@ -30,6 +31,8 @@ export interface AutopilotConfig {
   project: string;
   prd_path: string;
   execution_mode: ExecutionMode;
+  level?: IntensityLevel;
+  api_provider?: "anthropic" | "gemini" | "openai";
   design_dir?: string;
   brand_colour?: string;
   brand_logo?: string;

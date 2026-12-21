@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { runViaAntigravity } from "./adapters/antigravity.ts";
+import { runViaDirectApi } from "./adapters/directApi.ts";
 import type { AgentRunResult, AgentSpec, ExecutionMode } from "./types.ts";
 
 const MODEL_MAP: Record<AgentSpec["modelTier"], string> = {
@@ -171,6 +173,12 @@ export async function invokeAgent(
   const timeoutMs = Math.max(10_000, options.timeoutMin * 60_000);
   if (mode === "sdk") {
     return runViaSdk(spec, prompt, options.maxTurns, timeoutMs);
+  }
+  if (mode === "antigravity") {
+    return runViaAntigravity(spec, prompt, timeoutMs);
+  }
+  if (mode === "direct-api") {
+    return runViaDirectApi(spec, prompt, timeoutMs);
   }
   return runViaCli(spec, prompt, options.maxTurns, timeoutMs);
 }
