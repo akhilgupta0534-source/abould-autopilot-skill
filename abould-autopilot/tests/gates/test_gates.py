@@ -179,6 +179,43 @@ class TestGates(unittest.TestCase):
         self.assertFalse(checks["tests_rerun"])
         self.assertIn("diff_stats", res)
         self.assertIn("reuse_pct", res["diff_stats"])
+        self.assertTrue(checks["code_hygiene"])
+
+        # 2. Verify code_hygiene catches unsafe eval / XSS / secret-logging patterns
+        wt2, base2 = self._init_worktree()
+        os.makedirs(os.path.join(wt2, "api/orders"), exist_ok=True)
+        with open(os.path.join(wt2, "api/orders/list.ts"), "w", encoding="utf-8") as fh:
+            fh.write("export function run(x: string) { return eval(x); }\n")
+        subprocess.run(["git", "add", "-A"], cwd=wt2, check=True)
+        subprocess.run(["git", "commit", "-m", "unsafe"], cwd=wt2, check=True, stdout=subprocess.PIPE)
+        sha2 = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=wt2, text=True).strip()
+        tasks_p2 = self._write(
+            "tasks2.json",
+            json.dumps({
+                "tasks": [{
+                    "id": "T08", "title": "Orders API", "owner": "backend",
+                    "owns": ["api/orders/**"], "reqs": ["R4"], "depends_on": [],
+                    "done_when": ["ok"], "status": "in_progress",
+                }]
+            }),
+        )
+        report_p2 = self._write(
+            "report2.json",
+            json.dumps({
+                "task": "T08", "agent": "backend", "branch": "wt/backend", "commit": sha2,
+                "files_changed": ["api/orders/list.ts"],
+                "tests": [{"cmd": "python3 -c \"print('ok')\"", "exit": 0}],
+                "done_when": [{"item": "ok", "ok": True}],
+                "contract_change_needed": False,
+            }),
+        )
+        rc_hyg, res_hyg = run_gate(
+            "gate_task.py",
+            ["--task", "T08", "--tasks", tasks_p2, "--report", report_p2, "--worktree", wt2, "--base-commit", base2],
+        )
+        self.assertEqual(rc_hyg, 1)
+        checks_hyg = {c["name"]: c["ok"] for c in res_hyg["checks"]}
+        self.assertFalse(checks_hyg["code_hygiene"])
 
     def test_route_bug_routes_confirmed_only_and_writes_scope(self) -> None:
         tasks_p = self._write(

@@ -30,6 +30,34 @@ SKIP_PATTERN_RE = re.compile(
     r"@(?:pytest\.mark\.skip|unittest\.skip)\b"
 )
 TEST_DEF_RE = re.compile(r"\b(?:it|test|describe)\s*\(|^\s*def\s+test_")
+UNSAFE_CODE_RE = re.compile(
+    r"\b(?:eval|Function)\s*\(|dangerouslySetInnerHTML|console\.log\([^)]*\b(?:password|secret|token|apiKey)\b",
+    re.IGNORECASE,
+)
+
+
+def check_code_hygiene(worktree: str, base_commit: str) -> tuple[bool, str]:
+    args = ["git", "diff", "-U0", f"{base_commit}..HEAD"] if base_commit else ["git", "diff", "-U0"]
+    rc, diff_out = run_cmd(args, worktree, timeout=30)
+    if rc != 0:
+        return True, "diff skipped"
+    hits: list[str] = []
+    cur_file = ""
+    for line in diff_out.splitlines():
+        if line.startswith("+++ b/"):
+            cur_file = normalize_rel(line[6:])
+            continue
+        if not cur_file or TEST_FILE_RE.search(cur_file):
+            continue
+        if not re.search(r"\.(?:ts|tsx|js|jsx|py|dart)$", cur_file):
+            continue
+        if line.startswith("+") and not line.startswith("+++"):
+            content = line[1:]
+            if UNSAFE_CODE_RE.search(content):
+                hits.append(f"{cur_file}: {content.strip()[:70]}")
+    if hits:
+        return False, "unsafe pattern(s): " + "; ".join(hits[:3])
+    return True, "no unsafe eval/XSS/secret-log patterns"
 
 
 def get_changed_files(worktree: str, base_commit: str) -> tuple[list[str], str]:
@@ -260,6 +288,15 @@ def main() -> int:
         "ok": True,
         "detail": f"+{diff_stats['lines_added']}/-{diff_stats['lines_deleted']} lines across {diff_stats['files_diffed']} file(s), reuse {diff_stats['reuse_pct']}%",
     })
+
+    hygiene_ok, hygiene_detail = check_code_hygiene(args.worktree, args.base_commit)
+    checks.append({
+        "name": "code_hygiene",
+        "ok": hygiene_ok,
+        "detail": hygiene_detail,
+    })
+    if not hygiene_ok:
+        feedback.append(hygiene_detail)
 
     passed = all(c["ok"] for c in checks)
     payload = write_gate_json(

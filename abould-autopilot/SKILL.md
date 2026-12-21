@@ -52,6 +52,14 @@ Runs execute through three adapters configured in `autopilot.yaml` or launched f
 - **Kill Switch:** Every loop checks `runs/<run>/STOP`.
 - **Session Ledger & Status Band:** `hooks/autopilot-ledger.mjs` and `hooks/autopilot-statusline.sh` record run/subagent cost, tokens, agent time, reuse %, and gate status to `~/.config/abould-autopilot/ledger.csv`.
 
+## References
+
+- [references/industry-engineering-playbook.md](references/industry-engineering-playbook.md) — Multi-tenant RBAC, composite DB indexes, TOCTOU locks, state-machine guards & V1–V8 chaos checks
+- [references/contracts.md](references/contracts.md) — Run folder layout and JSON schemas
+- [references/state-machine.md](references/state-machine.md) — Stage transitions and gate scripts
+- [references/bug-loop.md](references/bug-loop.md) — Deterministic bug routing and retest rules
+- [references/code-review-checklist.md](references/code-review-checklist.md) — 12-area forensic Integrator checklist
+
 ## Running
 
 ```bash

@@ -43,6 +43,7 @@ export function buildTesterSpec(
     skillHint,
     `Detected stack: ${formatStackSummary(stack)}.`,
     mobileGuidance,
+    "Also verify industry reliability invariants (references/industry-engineering-playbook.md): tenant/IDOR isolation, state-machine bypass attempts, TOCTOU duplicate writes, bounded DTO payloads, and zero hardcoded mock UI data.",
     `Never touch production or call any host outside qa/project.yaml allowed_hosts.`,
     `Write merged findings to ${path.join(qaDir, "merged.json")}, regression tests to ${path.join(qaDir, "regression")}/, and owner decision sheet + report.`,
   ].filter(Boolean).join("\n");
