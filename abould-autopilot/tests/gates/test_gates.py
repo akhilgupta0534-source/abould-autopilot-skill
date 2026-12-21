@@ -333,3 +333,59 @@ class TestGates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UiMatchAndStackGateTests(unittest.TestCase):
+    def _run_uimatch(self, qa):
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "design"))
+            os.makedirs(os.path.join(d, "qa"))
+            with open(os.path.join(d, "design", "screens.json"), "w", encoding="utf-8") as fh:
+                json.dump({"screens": [{"name": "Home"}, {"name": "Cart"}]}, fh)
+            if qa is not None:
+                with open(os.path.join(d, "qa", "uimatch.json"), "w", encoding="utf-8") as fh:
+                    json.dump(qa, fh)
+                with open(os.path.join(d, "qa", "h.png"), "w", encoding="utf-8") as fh:
+                    fh.write("x")
+            gate = os.path.join(GATES_DIR, "check_uimatch.py")
+            return subprocess.run([sys.executable, gate, "--run", d], capture_output=True, text=True).returncode
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_uimatch_missing_and_low_score(self):
+        self.assertEqual(self._run_uimatch(None), 1)
+        self.assertEqual(self._run_uimatch({"screens": [{"name": "Home", "score": 4.5, "built": "h.png"}]}), 1)
+        rows = [{"name": "Home", "score": 2.0, "built": "h.png"}, {"name": "Cart", "score": 4.5, "built": "h.png"}]
+        self.assertEqual(self._run_uimatch({"screens": rows}), 1)
+        rows[0]["findings"] = ["F-UI-001"]
+        self.assertEqual(self._run_uimatch({"screens": rows}), 0)
+
+    def test_stack_and_requirements_gates(self):
+        d = tempfile.mkdtemp()
+        try:
+            stack_p = os.path.join(d, "stack.json")
+            with open(stack_p, "w", encoding="utf-8") as fh:
+                json.dump({
+                    "shape": "A",
+                    "platforms": ["web"],
+                    "layers": {"mobile": "none", "web": "nextjs", "db": "postgres-prisma"},
+                    "test_cmds": {"web": "npm test"},
+                    "services_needing_keys": ["STRIPE_TEST_KEY"],
+                    "reasons": {"web": "SPA", "db": "SQL"},
+                }, fh)
+            with open(os.path.join(d, "stack.md"), "w", encoding="utf-8") as fh:
+                fh.write("# Stack\n")
+            rc_s = subprocess.run([sys.executable, os.path.join(GATES_DIR, "gate_stack.py"), stack_p], capture_output=True).returncode
+            self.assertEqual(rc_s, 0)
+
+            req_p = os.path.join(d, "requirements.json")
+            env_p = os.path.join(d, ".env")
+            with open(req_p, "w", encoding="utf-8") as fh:
+                json.dump({"items": [{"id": "STRIPE_TEST_KEY", "kind": "env", "required": True}]}, fh)
+            with open(env_p, "w", encoding="utf-8") as fh:
+                fh.write("STRIPE_TEST_KEY=sk_test_123456\n")
+            rc_r = subprocess.run([sys.executable, os.path.join(GATES_DIR, "check_requirements.py"), req_p, "--env", env_p], capture_output=True).returncode
+            self.assertEqual(rc_r, 0)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)

@@ -19,7 +19,6 @@ export function resolveControlDir(rawDir?: string, runDir?: string): string | nu
       : path.resolve(trimmed);
   }
 
-  // Auto-discover active abould-ops control directory before falling back to runDir/control
   const candidates = [
     path.join(os.homedir(), "Projects", "abould-ops", "control"),
     path.resolve(process.cwd(), "..", "abould-ops", "control"),
@@ -32,20 +31,18 @@ export function resolveControlDir(rawDir?: string, runDir?: string): string | nu
 }
 
 /**
- * Formats allow-listed run events into short human-readable WhatsApp control files
- * for the Abould Ops agent (control/wa-<ts>.send.json), scrubbing any secrets.
+ * Dual-channel run notifications:
+ * 1. Terminal + <run>/notifications.log + optional HTTPS webhook (`notify.webhook_url` / `AUTOPILOT_WEBHOOK_URL`)
+ * 2. Optional `abould-ops` WhatsApp control files (`control/wa-*.send.json`) when `whatsapp` is configured.
  */
-export function dispatchWhatsAppNotification(
+export function dispatchNotification(
   runDir: string,
   config: AutopilotConfig,
   event: Record<string, unknown>,
 ): string | null {
-  const wa = config.whatsapp;
-  if (!wa?.notify_on?.length) return null;
-  if (!wa.control_dir && !process.env.ABOULD_OPS_CONTROL_DIR) return null;
-
+  const notifyOn = config.whatsapp?.notify_on ?? config.notify?.notify_on ?? ["human_wait", "bug", "stuck", "release_ready"];
   const evType = String(event.type ?? "");
-  if (!wa.notify_on.includes(evType as "human_wait" | "bug" | "stuck" | "release_ready")) {
+  if (!notifyOn.includes(evType as "human_wait" | "bug" | "stuck" | "release_ready")) {
     return null;
   }
   if (evType === "bug") {
@@ -54,7 +51,10 @@ export function dispatchWhatsAppNotification(
   }
 
   let message = "";
-  if (evType === "human_wait") {
+  if (evType === "human_wait" && event.what === "requirements") {
+    const missing = Array.isArray(event.missing) ? (event.missing as string[]).join(", ") : "";
+    message = `[${config.project}] Need these before the build continues: ${missing}. Put them in ${event.env_file ?? ".env"} (never in chat), then create ${event.done_file ?? "REQUIREMENTS_DONE"} in the run folder.`;
+  } else if (evType === "human_wait") {
     message = `[${config.project}] Plan ready (${event.tasks ?? "?"} tasks). Approve on the live board?`;
   } else if (evType === "bug") {
     message = `[${config.project}] ${String(event.sev ?? "").toUpperCase()} bug ${event.id}: ${event.title ?? ""} -> routed to ${event.owner}`;
@@ -67,25 +67,46 @@ export function dispatchWhatsAppNotification(
   if (!message) return null;
 
   const scrubbed = scrubSecrets(message).replace(/\+?\d[\d\s\-]{8,}\d/g, "[NUMBER_REDACTED]");
+  const line = `${new Date().toISOString()} [${evType}] ${scrubbed}`;
+  const logPath = path.join(runDir, "notifications.log");
+  fs.appendFileSync(logPath, line + "\n", "utf-8");
+  console.log(`[autopilot] ${scrubbed}`);
 
-  const targetDir = resolveControlDir(wa.control_dir, runDir) ?? path.join(runDir, "control");
-  fs.mkdirSync(targetDir, { recursive: true });
-  const filename = `wa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.send.json`;
-  const outPath = path.join(targetDir, filename);
+  const webhook = config.notify?.webhook_url || process.env.AUTOPILOT_WEBHOOK_URL || "";
+  if (webhook.startsWith("https://")) {
+    fetch(webhook, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: scrubbed, content: scrubbed, project: config.project, event_type: evType }),
+    }).catch((err) => {
+      fs.appendFileSync(logPath, `${new Date().toISOString()} [webhook_error] ${String(err).slice(0, 200)}\n`, "utf-8");
+    });
+  }
 
-  fs.writeFileSync(
-    outPath,
-    JSON.stringify(
-      {
-        target: wa.target ?? { type: "group", to: "<project group>" },
-        event_type: evType,
-        message: scrubbed,
-        created_at: new Date().toISOString(),
-      },
-      null,
-      2,
-    ),
-    "utf-8",
-  );
-  return outPath;
+  const wa = config.whatsapp;
+  if (wa?.control_dir || process.env.ABOULD_OPS_CONTROL_DIR) {
+    const targetDir = resolveControlDir(wa?.control_dir, runDir) ?? path.join(runDir, "control");
+    fs.mkdirSync(targetDir, { recursive: true });
+    const filename = `wa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.send.json`;
+    const outPath = path.join(targetDir, filename);
+    fs.writeFileSync(
+      outPath,
+      JSON.stringify(
+        {
+          target: wa?.target ?? { type: "group", to: "<project group>" },
+          event_type: evType,
+          message: scrubbed,
+          created_at: new Date().toISOString(),
+        },
+        null,
+        2,
+      ),
+      "utf-8",
+    );
+    return outPath;
+  }
+
+  return logPath;
 }
+
+export const dispatchWhatsAppNotification = dispatchNotification;

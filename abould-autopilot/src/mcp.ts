@@ -3,12 +3,18 @@ import os from "node:os";
 import path from "node:path";
 import type { McpServerConfig } from "./types.ts";
 
-const BUILTIN_MCP_DEFAULTS: Record<string, () => McpServerConfig> = {
+const BUILTIN_MCP_DEFAULTS: Record<string, () => McpServerConfig | null> = {
   playwright: () => ({
     command: "npx",
-    args: ["-y", "@playwright/mcp@latest"],
+    args: ["-y", "@playwright/mcp@latest", "--headless"],
   }),
   figma: () => {
+    if (process.env.ABOULD_FIGMA_MCP_URL) {
+      return {
+        type: "http",
+        url: process.env.ABOULD_FIGMA_MCP_URL,
+      };
+    }
     if (process.env.FIGMA_ACCESS_TOKEN) {
       return {
         command: "npx",
@@ -23,18 +29,19 @@ const BUILTIN_MCP_DEFAULTS: Record<string, () => McpServerConfig> = {
   },
 };
 
-function readClaudeMcpServers(cwd: string): Record<string, McpServerConfig> {
+function readJsonMcpFile(filePath: string, cwd?: string): Record<string, McpServerConfig> {
   const result: Record<string, McpServerConfig> = {};
-  const claudeJson = path.join(os.homedir(), ".claude.json");
-  if (!fs.existsSync(claudeJson)) return result;
+  if (!fs.existsSync(filePath)) return result;
   try {
-    const parsed = JSON.parse(fs.readFileSync(claudeJson, "utf-8")) as {
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8")) as {
       mcpServers?: Record<string, McpServerConfig>;
       projects?: Record<string, { mcpServers?: Record<string, McpServerConfig> }>;
     };
     Object.assign(result, parsed.mcpServers ?? {});
-    const projMatch = parsed.projects?.[path.resolve(cwd)]?.mcpServers;
-    if (projMatch) Object.assign(result, projMatch);
+    if (cwd) {
+      const projMatch = parsed.projects?.[path.resolve(cwd)]?.mcpServers;
+      if (projMatch) Object.assign(result, projMatch);
+    }
   } catch {
     // Ignore malformed user config
   }
@@ -47,7 +54,9 @@ export function resolveMcpServers(
   overrides?: Record<string, McpServerConfig>,
 ): Record<string, McpServerConfig> {
   if (requested.length === 0) return {};
-  const fromClaude = readClaudeMcpServers(cwd);
+  const fromClaude = readJsonMcpFile(path.join(os.homedir(), ".claude.json"), cwd);
+  const fromAutopilot = readJsonMcpFile(path.join(os.homedir(), ".config", "abould-autopilot", "mcp.json"));
+  const mergedUser = { ...fromClaude, ...fromAutopilot };
   const resolved: Record<string, McpServerConfig> = {};
 
   for (const name of requested) {
@@ -55,19 +64,19 @@ export function resolveMcpServers(
       resolved[name] = overrides[name];
       continue;
     }
-    if (fromClaude[name]) {
-      resolved[name] = fromClaude[name];
+    if (mergedUser[name]) {
+      resolved[name] = mergedUser[name];
       continue;
     }
-    // Match partial suffix/prefix like figma-mcp or playwright-mcp in ~/.claude.json
-    const fuzzyKey = Object.keys(fromClaude).find((k) => k.toLowerCase().includes(name.toLowerCase()));
+    const fuzzyKey = Object.keys(mergedUser).find((k) => k.toLowerCase().includes(name.toLowerCase()));
     if (fuzzyKey) {
-      resolved[name] = fromClaude[fuzzyKey];
+      resolved[name] = mergedUser[fuzzyKey];
       continue;
     }
     const builtin = BUILTIN_MCP_DEFAULTS[name.toLowerCase()];
-    if (builtin) {
-      resolved[name] = builtin();
+    const cfg = builtin ? builtin() : null;
+    if (cfg) {
+      resolved[name] = cfg;
     }
   }
   return resolved;

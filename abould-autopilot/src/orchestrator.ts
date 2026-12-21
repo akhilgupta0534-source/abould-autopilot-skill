@@ -3,21 +3,23 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runArchitect } from "./agents/architect.ts";
-import { runDesigner } from "./agents/designer.ts";
+import { resolveBrand, runColourOptions, runDesigner } from "./agents/designer.ts";
 import { runDevTask } from "./agents/dev.ts";
 import { runIntegrator, triageUnclearBug } from "./agents/integrator.ts";
 import { runPlanner } from "./agents/planner.ts";
-import { dispatchWhatsAppNotification } from "./agents/reporter.ts";
+import { dispatchNotification } from "./agents/reporter.ts";
+import { runRequirementsLister, runStackSelector } from "./agents/stack.ts";
 import { runTester } from "./agents/tester.ts";
 import { checkBudgetAndStop, recordSpend } from "./budget.ts";
 import { loadConfig } from "./config.ts";
+import { designAskText, needsDesignAsk, resolveChoice } from "./designChoices.ts";
 import { computeMetrics, EventLogger } from "./events.ts";
 import { appendLedgerEntry } from "./ledger.ts";
 import { buildFixTasksFromBugs, TaskQueue } from "./queue.ts";
 import { detectStackFromRepo, formatStackSummary, regressionCommandFor, selectTemplateForStack } from "./stack.ts";
 import { createInitialState, formatRunId, loadState, normalizePrdWithReqIds, saveState, setStage } from "./state.ts";
 import { renderTaskCard } from "./taskCard.ts";
-import type { AutopilotConfig, BugRecord, DevOwner, GateResult, PlatformKind, RunState, StackConfig, TaskItem } from "./types.ts";
+import type { AutopilotConfig, BugRecord, DevOwner, GateResult, PlatformKind, RunState, StackConfig } from "./types.ts";
 import { createAgentWorktrees, getHeadCommit } from "./worktrees.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,6 +49,67 @@ function runPythonGate(scriptName: string, args: string[]): { exitCode: number; 
       raw: stdout || String(execErr.stderr ?? execErr.message ?? ""),
     };
   }
+}
+
+function runTextGate(scriptName: string, args: string[]): { exitCode: number; raw: string } {
+  const scriptPath = path.join(REPO_ROOT, "gates", scriptName);
+  try {
+    const out = execFileSync("python3", ["-I", scriptPath, ...args], {
+      cwd: REPO_ROOT,
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { exitCode: 0, raw: out };
+  } catch (err) {
+    const execErr = err as { status?: number; stdout?: string; stderr?: string; message?: string };
+    return {
+      exitCode: execErr.status ?? 1,
+      raw: String(execErr.stdout ?? "") || String(execErr.stderr ?? execErr.message ?? ""),
+    };
+  }
+}
+
+function resolveEnvFile(runDir: string, config: AutopilotConfig): string {
+  if (config.env_file) {
+    return config.env_file.startsWith("~/")
+      ? path.join(process.env.HOME ?? "", config.env_file.slice(2))
+      : path.resolve(config.env_file);
+  }
+  const candidates = [path.join(runDir, "repo", ".env"), path.resolve(".env")];
+  return candidates.find((c) => fs.existsSync(c)) ?? path.resolve(".env");
+}
+
+function stackAskText(runDir: string): string {
+  try {
+    const s = JSON.parse(fs.readFileSync(path.join(runDir, "stack.json"), "utf-8")) as {
+      shape?: string;
+      layers?: Record<string, string>;
+      reasons?: Record<string, string>;
+    };
+    const rows = Object.entries(s.layers ?? {})
+      .filter(([, v]) => v && v !== "none")
+      .map(([k, v]) => `- **${k}**: ${v}${s.reasons?.[k] ? ` (${s.reasons[k]})` : ""}`);
+    return `## Chosen stack (shape ${s.shape ?? "?"})\n${rows.join("\n")}\n\nTo override a layer before building, create \`stack-override.json\` in the run folder.`;
+  } catch {
+    return "";
+  }
+}
+
+function readPrdText(prdAbs: string): string {
+  const ext = path.extname(prdAbs).toLowerCase();
+  try {
+    if (ext === ".pdf") {
+      return execFileSync("pdftotext", ["-layout", prdAbs, "-"], { encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
+    }
+    if ([".docx", ".doc", ".rtf", ".odt"].includes(ext)) {
+      return execFileSync("pandoc", [prdAbs, "-t", "gfm"], { encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
+    }
+  } catch (err) {
+    throw new Error(
+      `Could not convert ${prdAbs} to text (${ext}). Install ${ext === ".pdf" ? "poppler (pdftotext)" : "pandoc"} or pass a .md PRD. ${err instanceof Error ? err.message : ""}`,
+    );
+  }
+  return fs.readFileSync(prdAbs, "utf-8");
 }
 
 export interface OrchestratorOptions {
@@ -98,7 +161,6 @@ async function waitForPlanApproval(
     await new Promise((r) => setTimeout(r, pollMs));
   }
 
-  // Demo timeout reached: auto-approve cleanly
   state.awaiting_human = null;
   saveState(runDir, state);
   events.emit("human_ok", { what: "plan_approval", mode: "demo_timeout" });
@@ -230,7 +292,7 @@ async function executeTaskQueue(
         queue.setStatus(task.id, "parked");
         state.tasks[task.id] = "parked";
         const stuckEv = events.emit("stuck", { id: task.id, owner, loops: 3, feedback: gateFeedback ?? "gate failed" });
-        dispatchWhatsAppNotification(runDir, config, stuckEv);
+        dispatchNotification(runDir, config, stuckEv);
       }
 
       state.agents[owner] = { status: "idle", task: null };
@@ -257,7 +319,6 @@ async function executeTaskQueue(
     }
 
     if (activePromises.size === 0 && !launched) {
-      // No active workers and nothing ready -> check if blocked by dependencies or parked tasks
       break;
     }
     await Promise.race(activePromises.values());
@@ -307,7 +368,7 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
 
     const prdAbs = path.resolve(config.prd_path);
     if (!fs.existsSync(prdAbs)) throw new Error(`PRD file not found: ${prdAbs}`);
-    const normalized = normalizePrdWithReqIds(fs.readFileSync(prdAbs, "utf-8"));
+    const normalized = normalizePrdWithReqIds(readPrdText(prdAbs));
     fs.writeFileSync(path.join(runDir, "prd.md"), normalized.text, "utf-8");
 
     state = createInitialState(runId, config.project);
@@ -323,11 +384,17 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     setStage(runDir, state, "PLAN");
   }
 
+  const blockers: string[] = [];
   const halt = (reason: string, targetStage: "STOPPED" | "FAILED" = "STOPPED") => {
     state.blocked = reason;
     setStage(runDir, state, targetStage);
     events.emit("halted", { stage: targetStage, reason });
     return { runDir, state };
+  };
+  const releaseWithBlockers = (reason: string) => {
+    blockers.push(reason);
+    state.verdict = "READY WITH CONDITIONS";
+    setStage(runDir, state, "RELEASE");
   };
 
   // Stage: PLAN
@@ -368,11 +435,125 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
 
     const q = TaskQueue.fromFile(path.join(runDir, "tasks.json"));
     for (const t of q.all()) state.tasks[t.id] = t.status;
-    state.awaiting_human = "plan_approval";
-    setStage(runDir, state, "APPROVE");
+    setStage(runDir, state, "STACK");
+  }
 
-    const waitEv = events.emit("human_wait", { what: "plan_approval", tasks: taskCount });
-    dispatchWhatsAppNotification(runDir, config, waitEv);
+  // Stage: STACK
+  if (state.stage === "STACK") {
+    const bCheck = checkBudgetAndStop(runDir, state, config.budget);
+    if (!bCheck.ok) return halt(bCheck.reason ?? "stopped");
+
+    events.emit("stage", { stage: "STACK" });
+    let feedback: string | undefined;
+    let stackOk = false;
+    for (let round = 1; round <= 3; round++) {
+      const sRes = await runStackSelector(REPO_ROOT, runDir, config, feedback);
+      recordSpend(state, sRes.tokens, sRes.cost_usd, sRes.duration_min);
+      const g = runTextGate("gate_stack.py", [path.join(runDir, "stack.json")]);
+      events.emit("gate", { gate: "stack", round, pass: g.exitCode === 0 });
+      if (g.exitCode === 0) {
+        stackOk = true;
+        break;
+      }
+      feedback = g.raw || sRes.error;
+    }
+    if (!stackOk) {
+      return halt(`Stack stage failed after 3 attempts: ${feedback}`, "FAILED");
+    }
+    setStage(runDir, state, "REQUIREMENTS");
+  }
+
+  // Stage: REQUIREMENTS
+  if (state.stage === "REQUIREMENTS") {
+    const bCheck = checkBudgetAndStop(runDir, state, config.budget);
+    if (!bCheck.ok) return halt(bCheck.reason ?? "stopped");
+
+    events.emit("stage", { stage: "REQUIREMENTS" });
+    const reqPath = path.join(runDir, "requirements.json");
+    if (!fs.existsSync(reqPath)) {
+      const rRes = await runRequirementsLister(REPO_ROOT, runDir, config);
+      recordSpend(state, rRes.tokens, rRes.cost_usd, rRes.duration_min);
+    }
+
+    const askDesign = needsDesignAsk(config, runDir) && !config.design_dir;
+    if (askDesign && !fs.existsSync(path.join(runDir, "design", "colour-options.json"))) {
+      const cRes = await runColourOptions(REPO_ROOT, runDir, config);
+      recordSpend(state, cRes.tokens, cRes.cost_usd, cRes.duration_min);
+    }
+
+    const envFile = resolveEnvFile(runDir, config);
+    let check = runTextGate("check_requirements.py", [reqPath, "--env", envFile]);
+    const readMissing = (): string[] => {
+      try {
+        return JSON.parse(fs.readFileSync(path.join(runDir, "requirements-status.json"), "utf-8")).missing ?? [];
+      } catch {
+        return [];
+      }
+    };
+
+    if ((check.exitCode === 10 || askDesign) && config.execution_mode !== "mock" && !opts.autoApprove) {
+      const doneFile = path.join(runDir, "REQUIREMENTS_DONE");
+      state.awaiting_human = "requirements";
+      saveState(runDir, state);
+      fs.writeFileSync(
+        path.join(runDir, "requirements-ask.md"),
+        `# Needed before the build continues\n\n${stackAskText(runDir)}\n${askDesign ? designAskText(config, runDir) : ""}\n## Keys and accounts\n${check.exitCode === 10 ? check.raw : "No keys are missing."}\n\nPut keys in ${envFile} (never in chat), then create ${doneFile}. Anything still missing is mocked and flagged.\n`,
+        "utf-8",
+      );
+      const waitEv = events.emit("human_wait", {
+        what: "requirements",
+        missing: readMissing(),
+        env_file: envFile,
+        done_file: "REQUIREMENTS_DONE",
+      });
+      dispatchNotification(runDir, config, waitEv);
+      const deadline = config.ask_timeout_min ? Date.now() + config.ask_timeout_min * 60_000 : Number.POSITIVE_INFINITY;
+      while (!fs.existsSync(doneFile)) {
+        if (Date.now() > deadline) {
+          fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## The planned ask was not answered in ${config.ask_timeout_min} min\nContinued with automatic design and mocked keys.\n`, "utf-8");
+          break;
+        }
+        if (!checkBudgetAndStop(runDir, state, config.budget).ok) return halt("Stopped while waiting for requirements");
+        const fresh = loadState(runDir);
+        if (fresh.awaiting_human === null) break;
+        await new Promise((r) => setTimeout(r, pollMs));
+      }
+      const ovPath = path.join(runDir, "stack-override.json");
+      if (fs.existsSync(ovPath)) {
+        try {
+          config.stack_override = { ...(config.stack_override ?? {}), ...JSON.parse(fs.readFileSync(ovPath, "utf-8")) };
+          for (let round = 1; round <= 2; round++) {
+            const sRes = await runStackSelector(REPO_ROOT, runDir, config, `Keep owner overrides: ${JSON.stringify(config.stack_override)}`);
+            recordSpend(state, sRes.tokens, sRes.cost_usd, sRes.duration_min);
+            if (runTextGate("gate_stack.py", [path.join(runDir, "stack.json")]).exitCode === 0) break;
+          }
+          fs.rmSync(reqPath, { force: true });
+          const rRes = await runRequirementsLister(REPO_ROOT, runDir, config);
+          recordSpend(state, rRes.tokens, rRes.cost_usd, rRes.duration_min);
+        } catch (e) {
+          fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## stack-override.json could not be used: ${(e as Error).message}\n`, "utf-8");
+        }
+      }
+      check = runTextGate("check_requirements.py", [reqPath, "--env", envFile]);
+    }
+
+    resolveChoice(config, runDir);
+    const mocked = check.exitCode === 0 ? [] : readMissing();
+    const wasAsked = state.awaiting_human === "requirements";
+    state.awaiting_human = null;
+    (state as unknown as Record<string, unknown>).mocked_services = mocked;
+    saveState(runDir, state);
+    if (wasAsked) events.emit("human_ok", { what: "requirements", mocked });
+    if (mocked.length > 0) {
+      fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## Not live yet (mocked, key missing)\n${mocked.map((m) => `- ${m}`).join("\n")}\n`, "utf-8");
+    }
+
+    if (config.human_checkpoints.includes("plan")) {
+      state.awaiting_human = "plan_approval";
+      const waitEv = events.emit("human_wait", { what: "plan_approval", tasks: Object.keys(state.tasks).length });
+      dispatchNotification(runDir, config, waitEv);
+    }
+    setStage(runDir, state, "APPROVE");
   }
 
   // Stage: APPROVE
@@ -391,6 +572,10 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     setStage(runDir, state, "DESIGN_CONTRACT");
   }
 
+  const designReadyFn = () =>
+    fs.existsSync(path.join(runDir, "design", "handoff.md")) &&
+    fs.existsSync(path.join(runDir, "design", "tokens.json"));
+
   // Stage: DESIGN || CONTRACT (runs Designer + Architect in parallel)
   if (state.stage === "DESIGN_CONTRACT") {
     const bCheck = checkBudgetAndStop(runDir, state, config.budget);
@@ -401,13 +586,39 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     state.agents.architect = { status: "busy", task: "contracts" };
     saveState(runDir, state);
 
-    const designPromise = runDesigner(REPO_ROOT, runDir, config).then((res) => {
-      recordSpend(state, res.tokens, res.cost_usd, res.duration_min);
-      state.agents.designer = { status: res.ok ? "done" : "failed", task: null };
-      events.emit("agent_done", { agent: "designer", task: "abould-design", tokens: res.tokens, usd: res.cost_usd });
+    const designPromise = (async () => {
+      let dFeedback: string | undefined;
+      let last: Awaited<ReturnType<typeof runDesigner>> | undefined;
+      let designUsd = 0;
+      const maxDesignUsd = config.budget.max_usd_design ?? 12;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        last = await runDesigner(REPO_ROOT, runDir, config, dFeedback);
+        recordSpend(state, last.tokens, last.cost_usd, last.duration_min);
+        designUsd += last.cost_usd;
+        const brand = resolveBrand(config, runDir);
+        const dg = runPythonGate("gate_design.py", [
+          "--run", runDir,
+          "--brand", JSON.stringify(brand),
+          ...(config.single_palette ? ["--single-palette"] : []),
+        ]);
+        events.emit("gate", { gate: "design", attempt, pass: dg.exitCode === 0 });
+        if (dg.exitCode === 0) {
+          state.agents.designer = { status: "done", task: null };
+          events.emit("agent_done", { agent: "designer", task: "abould-design", tokens: last.tokens, usd: last.cost_usd });
+          saveState(runDir, state);
+          return { ...last, ok: true };
+        }
+        dFeedback = dg.result?.feedback ?? dg.raw ?? last.error;
+        if (designUsd >= maxDesignUsd) {
+          fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## Design cap reached ($${designUsd.toFixed(2)} of $${maxDesignUsd})\n`, "utf-8");
+          break;
+        }
+      }
+      state.agents.designer = { status: "failed", task: null };
+      fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## Design gate not fully passed\n${dFeedback ?? ""}\n`, "utf-8");
       saveState(runDir, state);
-      return res;
-    });
+      return { ...(last as NonNullable<typeof last>), ok: designReadyFn() };
+    })();
 
     const contractPromise = (async () => {
       const schemaSelection = selectTemplateForStack(REPO_ROOT, config.stack);
@@ -445,9 +656,6 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
 
   const repoDir = path.join(runDir, "repo");
   const worktrees = createAgentWorktrees(runDir, repoDir);
-  const designReadyFn = () =>
-    fs.existsSync(path.join(runDir, "design", "handoff.md")) &&
-    fs.existsSync(path.join(runDir, "design", "tokens.json"));
 
   // Stage: BUILD
   if (state.stage === "BUILD") {
@@ -465,6 +673,16 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     );
     if (!buildRes.ok) {
       return halt(buildRes.reason ?? "Build halted");
+    }
+    const left = queue.all().filter((t) => t.status === "queued");
+    for (const t of left) {
+      queue.setStatus(t.id, "blocked");
+      state.tasks[t.id] = "blocked";
+      blockers.push(`Task ${t.id} not built: blocked on upstream parked task`);
+    }
+    if (left.length > 0) {
+      queue.save(path.join(runDir, "tasks.json"));
+      saveState(runDir, state);
     }
     setStage(runDir, state, "INTEGRATE");
   }
@@ -506,14 +724,23 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       state.agents.tester = { status: "busy", task: state.loop === 0 ? "full-qa" : "retest" };
       saveState(runDir, state);
 
-      const { result: testRes, verdict } = await runTester(REPO_ROOT, runDir, config, state.loop);
+      let { result: testRes, verdict } = await runTester(REPO_ROOT, runDir, config, state.loop);
       recordSpend(state, testRes.tokens, testRes.cost_usd, testRes.duration_min);
+      if (fs.existsSync(path.join(runDir, "design", "screens.json"))) {
+        const um = runPythonGate("check_uimatch.py", ["--run", runDir]);
+        events.emit("gate", { gate: "uimatch", pass: um.exitCode === 0 });
+        if (um.exitCode !== 0) {
+          const again = await runTester(REPO_ROOT, runDir, config, state.loop, um.result?.feedback ?? um.raw);
+          recordSpend(state, again.result.tokens, again.result.cost_usd, again.result.duration_min);
+          testRes = again.result;
+          verdict = again.verdict;
+        }
+      }
       state.agents.tester = { status: testRes.ok ? "done" : "failed", task: null };
       state.verdict = verdict;
       events.emit("agent_done", { agent: "tester", task: state.loop === 0 ? "full-qa" : "retest", verdict, tokens: testRes.tokens, usd: testRes.cost_usd });
 
       if (verdict === "READY" || verdict === "READY WITH CONDITIONS") {
-        // Mark any previously active bugs as confirmed_fixed
         for (const [bid, binfo] of Object.entries(state.bugs)) {
           if (binfo.status !== "parked") {
             binfo.status = "confirmed_fixed";
@@ -530,11 +757,16 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     if (state.stage === "FIX") {
       state.loop += 1;
       const loopCheck = checkBudgetAndStop(runDir, state, config.budget);
-      if (!loopCheck.ok) return halt(loopCheck.reason ?? "Budget/loop cap hit");
+      if (!loopCheck.ok) {
+        if ((loopCheck.reason ?? "").startsWith("Max total fix loops")) {
+          releaseWithBlockers(`${loopCheck.reason}. Open bugs are listed in bugs/ and qa/merged.json.`);
+          break;
+        }
+        return halt(loopCheck.reason ?? "Budget/loop cap hit");
+      }
 
       events.emit("stage", { stage: "FIX", loop: state.loop });
 
-      // Route confirmed findings deterministically
       const bugsDir = path.join(runDir, "bugs");
       const routeOut = runPythonGate("route_bug.py", [
         "--merged", path.join(runDir, "qa", "merged.json"),
@@ -558,7 +790,7 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
           fs.writeFileSync(path.join(bugsDir, `${bug.id}.json`), JSON.stringify(bug, null, 2), "utf-8");
           state.bugs[bug.id] = { owner: bug.owner, loops: bug.loop, severity: bug.severity, status: "parked", title: bug.title };
           const stuckEv = events.emit("stuck", { id: bug.id, owner: bug.owner, loops: bug.loop });
-          dispatchWhatsAppNotification(runDir, config, stuckEv);
+          dispatchNotification(runDir, config, stuckEv);
           continue;
         }
 
@@ -569,19 +801,22 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
           owner: bug.owner,
           title: bug.title ?? bug.finding,
         });
-        dispatchWhatsAppNotification(runDir, config, bugEv);
+        dispatchNotification(runDir, config, bugEv);
         activeBugs.push(bug);
         bugsById.set(bug.id, bug);
       }
 
       if (activeBugs.length === 0) {
-        return halt("All remaining bugs exceeded max_fix_loops_per_bug and were parked for human review");
+        const parked = Object.entries(state.bugs)
+          .filter(([, b]) => b.status === "parked")
+          .map(([id, b]) => `${id} (${b.severity}) ${b.title ?? ""}`);
+        releaseWithBlockers(`Remaining bugs exceeded max_fix_loops_per_bug: ${parked.join("; ")}`);
+        break;
       }
 
       const mainQueue = TaskQueue.fromFile(path.join(runDir, "tasks.json"));
       const detectedStack = detectStackFromRepo(repoDir, config.stack);
       const fixTasks = buildFixTasksFromBugs(activeBugs, mainQueue.all(), detectedStack);
-      // Append fix tasks into tasks.json so gate_task.py can validate owns globs
       const combinedDoc = { tasks: [...mainQueue.all().filter((t) => !t.bug_id), ...fixTasks] };
       fs.writeFileSync(path.join(runDir, "tasks.json"), JSON.stringify(combinedDoc, null, 2), "utf-8");
       const fixQueue = new TaskQueue({ tasks: fixTasks });
@@ -599,14 +834,32 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
         designReadyFn,
         bugsById,
       );
-      if (!fixRes.ok) return halt(fixRes.reason ?? "Fix execution halted");
+      if (!fixRes.ok) {
+        if ((fixRes.reason ?? "").startsWith("Budget cap") || (fixRes.reason ?? "").startsWith("Kill switch")) {
+          return halt(fixRes.reason ?? "stopped");
+        }
+        releaseWithBlockers(`Fix execution halted: ${fixRes.reason}`);
+        break;
+      }
 
       setStage(runDir, state, "INTEGRATE");
     }
   }
 
-  // Stage: RELEASE (never auto-release; awaits human sign-off)
+  // Stage: RELEASE
   if (state.stage === "RELEASE") {
+    const parkedTasks = Object.entries(state.tasks)
+      .filter(([, st]) => st === "parked" || st === "blocked")
+      .map(([id, st]) => `Task ${id} is ${st}`);
+    const allBlockers = [...blockers, ...parkedTasks];
+    if (allBlockers.length > 0) {
+      if (!state.verdict || state.verdict === "READY") state.verdict = "READY WITH CONDITIONS";
+      fs.writeFileSync(
+        path.join(runDir, "release-blockers.md"),
+        `# Needs your attention before release\n\n${allBlockers.map((b) => `- ${b}`).join("\n")}\n`,
+        "utf-8",
+      );
+    }
     state.awaiting_human = "release_approval";
     saveState(runDir, state);
     const metrics = computeMetrics(events.readAll());
@@ -614,7 +867,7 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       verdict: state.verdict ?? "READY",
       metrics,
     });
-    dispatchWhatsAppNotification(runDir, config, relEv);
+    dispatchNotification(runDir, config, relEv);
   }
 
   return { runDir, state };

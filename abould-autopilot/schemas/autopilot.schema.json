@@ -12,6 +12,19 @@
     "design_dir": { "type": "string" },
     "brand_colour": { "type": "string" },
     "brand_logo": { "type": "string" },
+    "brand": { "type": "object", "additionalProperties": { "type": "string" } },
+    "single_palette": { "type": "boolean" },
+    "design_style_file": { "type": "string" },
+    "design": {
+      "type": "object",
+      "properties": {
+        "colour": { "type": "string" },
+        "style": { "type": "string" }
+      }
+    },
+    "ask_timeout_min": { "type": "number", "minimum": 0 },
+    "env_file": { "type": "string" },
+    "stack_override": { "type": "object", "additionalProperties": { "type": "string" } },
     "stack": {
       "type": "object",
       "properties": {

@@ -1,6 +1,6 @@
 ---
 name: abould-autopilot
-description: Use when turning a product requirement (PRD, PDF, document, or notes) end-to-end into a designed, built, integrated, and QA-verified local app using parallel git-worktree agents, deterministic anti-cheat gate scripts, Ponytail reuse discipline, and a unified interactive dashboard across Antigravity, Claude, and LLM APIs.
+description: Use when turning a product requirement (PRD, PDF, DOCX, or notes) end-to-end into a designed, built, integrated, and QA-verified local app using parallel git-worktree agents, deterministic anti-cheat gate scripts, industry engineering standards, and a unified interactive dashboard across Antigravity, Claude, and LLM APIs. Also covers opening/reviewing GitHub PRs via references/task-to-pr.md.
 argument-hint: "[lite|full|ultra|board]"
 hooks:
   Stop:
@@ -9,60 +9,53 @@ hooks:
           command: "sh ${CLAUDE_SKILL_DIR}/scripts/stop-gate.sh"
 ---
 
-# Abould Autopilot (v2.0)
+# Abould Autopilot (v2.1)
 
-Turn one PRD into a designed, built, integrated, and QA-verified local web app (class `E0`) with at most two human checkpoints (**Plan Approval** and **Release Approval**), managed from a unified interactive dashboard.
+Turn one PRD into a designed, built, integrated, and QA-verified local app (class `E0`), managed from a unified interactive dashboard. All core modules (`design`, `autotest`, `code-review`, `task-to-pr`) are bundled inside `modules/` and `references/` as one unified skill.
+
+## Non-Stop Rule (read first)
+
+One PRD in, one finished local app and report out. Do not stop to ask "should I continue?" while any stage can still move forward.
+- Right after `PLAN`, the **`STACK`** stage ([references/stack-selection.md](references/stack-selection.md)) picks the optimal tech stack and architecture shape (`A–D`, keeping any client/config overrides) and passes `gates/gate_stack.py`.
+- Next, **`REQUIREMENTS`** ([references/requirements-check.md](references/requirements-check.md)) checks `.env` / shell env keys via `gates/check_requirements.py` and asks once (`npm run answer`) for any missing keys or colour/style picks (anything still missing is mocked and flagged).
+- Stop only when `state.json` reaches `RELEASE`, `runs/<run>/STOP` exists, `budget` caps are hit, or an external blocker halts all progress.
 
 **Core Principles:**
 1. **Agents talk through files, not chat.** Every hand-off lives inside `runs/<project>-<yyyymmdd-hhmm>/` matching `schemas/*.json`.
 2. **One owner per file.** Parallel dev agents (`frontend`, `backend`, `data`) work in isolated git worktrees (`repo-wt/frontend`, `repo-wt/backend`, `repo-wt/data`) with non-overlapping `owns` globs enforced by `gates/gate_plan.py` and `gates/gate_task.py`.
-3. **Gates are scripts, not opinions.** `gate_task.py` re-runs tests, checks `git diff --name-only` against `owns`, rejects deleted or `.skip`'d tests, and tracks diff hygiene / code reuse.
-4. **Reuse-First Ladder (Ponytail Discipline):** Before writing any code, take the first rung that holds: (1) skip unrequested scope, (2) reuse existing helpers/components/`design/tokens.json`, (3) use stdlib/platform features, (4) use already-installed packages, (5) write the smallest complete diff with focused tests.
+3. **Gates are scripts, not opinions.** `gate_task.py` re-runs tests, checks `git diff --name-only` against `owns`, rejects `.skip`/deleted tests, runs `code_hygiene`, and tracks reuse %.
+4. **Industry Engineering Rigor:** Enforce row-level tenant isolation, composite DB indexes, atomic `$transaction` / TOCTOU locks, legal state-machine transitions, client+server Zod/DTO parity, and `V1–V8` chaos checks ([references/industry-engineering-playbook.md](references/industry-engineering-playbook.md)).
+5. **Reuse-First Ladder (Ponytail Discipline):** Skip unrequested scope → reuse existing helpers/tokens → stdlib → installed deps → minimal complete diff.
 
-## Intensity Levels (`lite | full | ultra`)
+## Bundled Modules
 
-| Level | Behavior |
-|---|---|
-| `lite` | Run the thin pipeline with existing design/scaffold; minimal overhead. |
-| `full` (default) | Full state machine, parallel worktrees, 12-area code review, `abould-autotest` bug loop, reuse checks. |
-| `ultra` | Also challenge unrequested PRD complexity in `assumptions.md` and enforce strict diff-size ceilings. |
+| Stage | Module | Writes |
+|---|---|---|
+| `DESIGN` | [modules/design/GUIDE.md](modules/design/GUIDE.md) + [references/design-style.md](references/design-style.md) + `gates/gate_design.py` | `design/handoff.md`, `tokens.json`, `screens.json`, `preview/*.html` |
+| `TEST` / `UIMATCH` | [modules/autotest/GUIDE.md](modules/autotest/GUIDE.md) + [references/mobile-testing.md](references/mobile-testing.md) + `gates/check_uimatch.py` | `qa/project.yaml`, `qa/merged.json`, `qa/uimatch.json`, `qa/regression/` |
+| `INTEGRATE` | [modules/code-review/GUIDE.md](modules/code-review/GUIDE.md) + [references/code-review-checklist.md](references/code-review-checklist.md) | `review.json`, `build.json` |
+| PR Review | [references/task-to-pr.md](references/task-to-pr.md) | Fresh-eyes PR review rounds |
 
-## Existing Skills Reused (Do Not Rebuild)
+## State Machine
 
-- **Design + Product Planning:** `abould-design` (`design/handoff.md`, `tokens.json`, `screens.json`, `sample-data.json`).
-- **QA + Regression:** `abould-autotest` (`qa/project.yaml` E0, `qa/merged.json`, `qa/regression/`, `qa/scope.txt` retest).
-- **Code Review:** `abould-code-review` (12-area diff checklist in [references/code-review-checklist.md](references/code-review-checklist.md)).
-- **PR Review Loop:** `abould-autopilot-task-to-pr` (optional post-integration PR + fresh-eyes review rounds).
-- **Task Cards:** `abould-dev-brief` (`Goal / Read first / Do / Don't touch / Done when / Verify / Report back`).
-- **Notifications:** `abould-ops` WhatsApp control folder (`control/wa-*.send.json`, allow-listed only).
-
-## State Machine & Unified Adapters
-
-`INTAKE` -> `PLAN` -> `APPROVE` -> (`DESIGN` || `CONTRACT`) -> `BUILD` -> `INTEGRATE` -> `TEST` -> (`FIX` -> `INTEGRATE` -> `TEST`)* -> `RELEASE`
-
-Runs execute through three adapters configured in `autopilot.yaml` or launched from the Interactive Control Board:
-- `claude-sdk` / `claude-cli`: Claude Agent SDK `query()` or headless `claude -p`.
-- `antigravity`: Antigravity workspace runs & subagent ledger integration.
-- `direct-api`: Direct HTTPS calls to Anthropic, Gemini, or OpenAI-compatible APIs (env-var keys only).
-- `mock`: Full local state-machine + real git worktree + real Python gates simulation.
-
-## Safety & Ledger
-
-- **Class E0 Only:** Never write to production, push to `main`, or expose secrets/PII.
-- **Kill Switch:** Every loop checks `runs/<run>/STOP`.
-- **Session Ledger & Status Band:** `hooks/autopilot-ledger.mjs` and `hooks/autopilot-statusline.sh` record run/subagent cost, tokens, agent time, reuse %, and gate status to `~/.config/abould-autopilot/ledger.csv`.
-
-## References
-
-- [references/industry-engineering-playbook.md](references/industry-engineering-playbook.md) — Multi-tenant RBAC, composite DB indexes, TOCTOU locks, state-machine guards & V1–V8 chaos checks
-- [references/contracts.md](references/contracts.md) — Run folder layout and JSON schemas
-- [references/state-machine.md](references/state-machine.md) — Stage transitions and gate scripts
-- [references/bug-loop.md](references/bug-loop.md) — Deterministic bug routing and retest rules
-- [references/code-review-checklist.md](references/code-review-checklist.md) — 12-area forensic Integrator checklist
+`INTAKE` → `PLAN` → `STACK` → `REQUIREMENTS` → `APPROVE` → (`DESIGN` || `CONTRACT`) → `BUILD` → `INTEGRATE` → `TEST` (`+ UIMATCH`) → (`FIX` → `INTEGRATE` → `TEST`)* → `RELEASE`
 
 ## Running
 
 ```bash
-npm run board                                                          # Interactive Control Board (http://127.0.0.1:3400)
+npm run board                                                          # AI Command & Skills Board (http://127.0.0.1:3400)
 npm run autopilot -- --config autopilot.yaml.example --prd examples/canteen-prd.md --auto-approve
+npm run answer                                                         # Answer the one-time requirements / design ask
+npm run daemon                                                         # Watch inbox/ for .md/.pdf/.docx PRDs
 ```
+
+## References
+
+- [references/industry-engineering-playbook.md](references/industry-engineering-playbook.md) — Multi-tenant RBAC, DB indexes, TOCTOU locks, state-machine guards & `V1–V8` chaos checks
+- [references/stack-selection.md](references/stack-selection.md) — Tech stack shapes (`A–D`) and template selection
+- [references/requirements-check.md](references/requirements-check.md) — Env keys, live-key guard, and one-time ask
+- [references/contracts.md](references/contracts.md) — Run folder layout and JSON schemas
+- [references/state-machine.md](references/state-machine.md) — Stage transitions and gate scripts
+- [references/bug-loop.md](references/bug-loop.md) — Deterministic bug routing and retest rules
+- [references/code-review-checklist.md](references/code-review-checklist.md) — 12-area forensic Integrator checklist
+- [references/deploy.md](references/deploy.md) — Local/VPS/store deployment notes

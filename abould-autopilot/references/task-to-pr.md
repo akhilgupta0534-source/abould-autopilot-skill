@@ -1,8 +1,3 @@
----
-name: abould-autopilot-task-to-pr
-description: Turns an integrated Abould Autopilot branch or single task into a reviewed GitHub PR using isolated worktrees, deterministic gates, and up to 10 fresh-agent review rounds with persistent rejected-decision tracking. Only run when explicitly asked to open or iterate a GitHub PR.
-disable-model-invocation: true
----
 
 # Autopilot Task to PR (Fresh-Eyes Review Loop)
 
@@ -25,6 +20,6 @@ Push branch and run `gh pr create --body-file <summary.md>` including:
 
 ## 4. Fresh-Agent Review Loop (max 10 rounds)
 Maintain a `decisions` list of rejected review comments (with technical reason) so fresh reviewers never re-raise already-decided points without new evidence:
-1. Spawn a **fresh** reviewer agent (no prior conversation history) applying the 12-area `abould-code-review` checklist + Ponytail Reuse Ladder on the PR diff.
+1. Spawn a **fresh** reviewer agent (no prior conversation history) applying the 12-area code-review checklist (`references/code-review-checklist.md`, full guide `modules/code-review/GUIDE.md`) + Ponytail Reuse Ladder on the PR diff.
 2. Post findings as one GitHub review (`COMMENT`), fixing all valid Must-Fix / Should-Fix items in the worktree, re-running `gate_task.py`, committing, pushing, and replying to/resolving threads.
 3. Stop when the latest fresh reviewer finds zero open issues (or at round 10, reporting any remaining open threads to the user).

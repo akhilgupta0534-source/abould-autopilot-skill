@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AutopilotConfig, BudgetConfig, McpServerConfig, QaConfig, StackConfig } from "./types.ts";
 
-const DEFAULT_BUDGET: BudgetConfig = {
+const DEFAULT_BUDGET: Required<BudgetConfig> = {
   max_parallel_dev_agents: 3,
   max_turns_per_task: 60,
   max_minutes_per_task: 30,
@@ -10,6 +10,8 @@ const DEFAULT_BUDGET: BudgetConfig = {
   max_total_loops: 5,
   max_parallel_testers: 2,
   max_usd_per_run: 40,
+  max_usd_design: 12,
+  max_minutes_design: 45,
 };
 
 function stripInlineComment(line: string): string {
@@ -55,10 +57,6 @@ function parseScalar(raw: string): unknown {
   return s;
 }
 
-/**
- * Lightweight deterministic YAML subset parser (supports maps, lists, inline objects/arrays, scalars).
- * Avoids external runtime dependencies while parsing autopilot.yaml cleanly.
- */
 export function parseSimpleYaml(text: string): Record<string, unknown> {
   const rawLines = text.split(/\r?\n/);
   const lines: Array<{ indent: number; content: string }> = [];
@@ -143,6 +141,8 @@ export function loadConfig(configPath: string, overrides?: Partial<AutopilotConf
     max_total_loops: Number(rawBudget.max_total_loops ?? DEFAULT_BUDGET.max_total_loops),
     max_parallel_testers: Math.min(5, Math.max(1, Number(rawBudget.max_parallel_testers ?? DEFAULT_BUDGET.max_parallel_testers))),
     max_usd_per_run: Number(rawBudget.max_usd_per_run ?? DEFAULT_BUDGET.max_usd_per_run),
+    max_usd_design: Number(rawBudget.max_usd_design ?? DEFAULT_BUDGET.max_usd_design),
+    max_minutes_design: Number(rawBudget.max_minutes_design ?? DEFAULT_BUDGET.max_minutes_design),
   };
 
   const config: AutopilotConfig = {
@@ -153,11 +153,21 @@ export function loadConfig(configPath: string, overrides?: Partial<AutopilotConf
     api_provider: (overrides?.api_provider ?? raw.api_provider) as AutopilotConfig["api_provider"],
     design_dir: overrides?.design_dir ?? (raw.design_dir ? String(raw.design_dir) : undefined),
     brand_colour: raw.brand_colour ? String(raw.brand_colour) : "#1C8A6A",
+    brand: (raw.brand as Record<string, string> | undefined) ?? undefined,
+    single_palette: Boolean(raw.single_palette),
+    design_style_file: raw.design_style_file ? String(raw.design_style_file) : undefined,
     brand_logo: raw.brand_logo ? String(raw.brand_logo) : undefined,
+    design: {
+      colour: String((raw.design as Record<string, unknown> | undefined)?.colour ?? "ask"),
+      style: String((raw.design as Record<string, unknown> | undefined)?.style ?? "ask"),
+    },
+    ask_timeout_min: raw.ask_timeout_min === undefined ? 45 : Number(raw.ask_timeout_min),
     stack: overrides?.stack ?? ((raw.stack as StackConfig | undefined) ?? undefined),
+    stack_override: (raw.stack_override as Record<string, string> | undefined) ?? undefined,
     required_env_keys: Array.isArray(raw.required_env_keys)
       ? raw.required_env_keys.map((k) => String(k))
       : [],
+    env_file: raw.env_file ? String(raw.env_file) : undefined,
     qa: (raw.qa as QaConfig | undefined) ?? undefined,
     mcp_servers: (raw.mcp_servers as Record<string, McpServerConfig> | undefined) ?? undefined,
     budget,
@@ -165,6 +175,9 @@ export function loadConfig(configPath: string, overrides?: Partial<AutopilotConf
       ? (raw.human_checkpoints as Array<"plan" | "release">)
       : ["plan", "release"],
     demo_mode: (raw.demo_mode as AutopilotConfig["demo_mode"]) ?? { enabled: false },
+    notify: (raw.notify as AutopilotConfig["notify"]) ?? {
+      notify_on: ["human_wait", "bug", "stuck", "release_ready"],
+    },
     whatsapp: (raw.whatsapp as AutopilotConfig["whatsapp"]) ?? undefined,
   };
 

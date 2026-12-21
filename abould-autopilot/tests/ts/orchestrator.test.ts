@@ -156,8 +156,10 @@ test("Multi-stack templates, sibling skills discovery, and WhatsApp control_dir 
   assert.equal(rnSel.schemaFile, "schema.json");
   assert.ok(fs.existsSync(path.join(rnSel.templateDir, "app.json")));
 
-  assert.ok(resolveDesignSkillPath(REPO_ROOT)?.endsWith("SKILL.md"));
-  assert.ok(resolveQaSkillPath(REPO_ROOT)?.endsWith("SKILL.md"));
+  const designSkill = resolveDesignSkillPath(REPO_ROOT);
+  const qaSkill = resolveQaSkillPath(REPO_ROOT);
+  assert.ok(designSkill && (designSkill.endsWith("GUIDE.md") || designSkill.endsWith("SKILL.md")));
+  assert.ok(qaSkill && (qaSkill.endsWith("GUIDE.md") || qaSkill.endsWith("SKILL.md")));
 
   process.env.ABOULD_OPS_CONTROL_DIR = "/tmp/custom-abould-ops-ctrl";
   assert.equal(resolveControlDir("auto", "/tmp/run1"), "/tmp/custom-abould-ops-ctrl");
@@ -248,6 +250,13 @@ test("runAutopilot executes full end-to-end pipeline including bug loop and What
     assert.equal(state.verdict, "READY");
     assert.equal(state.loop, 1); // 1 bug loop fixed F-ORD-001 -> B01
     assert.equal(state.bugs.B01?.status, "confirmed_fixed");
+
+    // Verify merged stack, requirements, design-choice, UI-match, and release-blockers artifacts
+    assert.ok(fs.existsSync(path.join(runDir, "stack.json")), "stack.json should be generated");
+    assert.ok(fs.existsSync(path.join(runDir, "requirements.json")), "requirements.json should be generated");
+    assert.ok(fs.existsSync(path.join(runDir, "design-choice.json")), "design-choice.json should be generated");
+    assert.ok(fs.existsSync(path.join(runDir, "design", "preview", "index.html")), "design preview HTML should be generated");
+    assert.ok(fs.existsSync(path.join(runDir, "qa", "uimatch.json")), "qa/uimatch.json should be generated");
 
     // Verify WhatsApp notifications written
     const waFiles = fs.readdirSync(waDir).filter((f) => f.endsWith(".send.json"));

@@ -60,13 +60,17 @@ export function getSkillDefinitions(projectRoot: string) {
     },
     {
       id: "abould-design",
-      dir: path.join(workspaceRoot, "Abould-Design"),
+      dir: fs.existsSync(path.join(workspaceRoot, "Abould-Design", "SKILL.md"))
+        ? path.join(workspaceRoot, "Abould-Design")
+        : path.join(projectRoot, "modules", "design"),
       category: "design" as const,
-      agentsDir: path.join(workspaceRoot, "Abould-Design", "agents"),
+      agentsDir: path.join(projectRoot, "modules", "design", "agents"),
     },
     {
       id: "abould-autotest",
-      dir: path.join(workspaceRoot, "Abould-QA-Skill", "abould-autotest"),
+      dir: fs.existsSync(path.join(workspaceRoot, "Abould-QA-Skill", "abould-autotest", "SKILL.md"))
+        ? path.join(workspaceRoot, "Abould-QA-Skill", "abould-autotest")
+        : path.join(projectRoot, "modules", "autotest"),
       category: "qa" as const,
       agentsDir: "",
     },
@@ -89,7 +93,9 @@ export function getSkillsInventory(projectRoot: string): {
 
   const defs = getSkillDefinitions(projectRoot);
   const skills: SkillInventoryItem[] = defs.map((def) => {
-    const skillMd = path.join(def.dir, "SKILL.md");
+    const skillMd = fs.existsSync(path.join(def.dir, "SKILL.md"))
+      ? path.join(def.dir, "SKILL.md")
+      : path.join(def.dir, "GUIDE.md");
     const existsLocally = fs.existsSync(skillMd);
     const meta = existsLocally ? parseFrontmatter(fs.readFileSync(skillMd, "utf-8")) : { hasHooks: false };
     const agentsCount = def.agentsDir && fs.existsSync(def.agentsDir)
@@ -131,7 +137,9 @@ export function getSkillsInventory(projectRoot: string): {
 export function readSkillDocument(projectRoot: string, skillId: string): string | null {
   const match = getSkillDefinitions(projectRoot).find((d) => d.id === skillId);
   if (!match) return null;
-  const skillMd = path.join(match.dir, "SKILL.md");
+  const skillMd = fs.existsSync(path.join(match.dir, "SKILL.md"))
+    ? path.join(match.dir, "SKILL.md")
+    : path.join(match.dir, "GUIDE.md");
   if (!fs.existsSync(skillMd)) return null;
   return fs.readFileSync(skillMd, "utf-8");
 }

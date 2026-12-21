@@ -1,6 +1,8 @@
 export type StageName =
   | "INTAKE"
   | "PLAN"
+  | "STACK"
+  | "REQUIREMENTS"
   | "APPROVE"
   | "DESIGN_CONTRACT"
   | "BUILD"
@@ -55,6 +57,8 @@ export interface BudgetConfig {
   max_total_loops: number;
   max_parallel_testers: number;
   max_usd_per_run: number;
+  max_usd_design?: number;
+  max_minutes_design?: number;
 }
 
 export interface AutopilotConfig {
@@ -65,9 +69,16 @@ export interface AutopilotConfig {
   api_provider?: "anthropic" | "gemini" | "openai";
   design_dir?: string;
   brand_colour?: string;
+  brand?: Record<string, string>;
+  single_palette?: boolean;
+  design_style_file?: string;
   brand_logo?: string;
+  design?: { colour?: string; style?: string };
+  ask_timeout_min?: number;
   stack?: StackConfig;
+  stack_override?: Record<string, string>;
   required_env_keys?: string[];
+  env_file?: string;
   qa?: QaConfig;
   mcp_servers?: Record<string, McpServerConfig>;
   budget: BudgetConfig;
@@ -78,6 +89,10 @@ export interface AutopilotConfig {
     preset_colour?: string;
     preset_style?: string;
     skip_design_if_prebaked?: boolean;
+  };
+  notify?: {
+    webhook_url?: string;
+    notify_on?: Array<"human_wait" | "bug" | "stuck" | "release_ready">;
   };
   whatsapp?: {
     control_dir?: string;

@@ -7,11 +7,22 @@ import type { AgentRunResult, AgentSpec, AutopilotConfig } from "../types.ts";
 
 export function resolveQaSkillPath(rootDir: string): string | null {
   const candidates = [
+    path.join(rootDir, "modules", "autotest", "GUIDE.md"),
     path.resolve(rootDir, "..", "Abould-QA-Skill", "abould-autotest", "SKILL.md"),
     path.join(os.homedir(), ".claude", "skills", "abould-autotest", "SKILL.md"),
     path.join(os.homedir(), ".gemini", "config", "skills", "abould-autotest", "SKILL.md"),
   ];
   return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
+
+function readStackJson(runDir: string): { layers?: Record<string, unknown> } {
+  try {
+    const p = path.join(runDir, "stack.json");
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, "utf-8")) as { layers?: Record<string, unknown> };
+  } catch {
+    // ignore
+  }
+  return {};
 }
 
 export function buildTesterSpec(
@@ -33,13 +44,13 @@ export function buildTesterSpec(
     ? [
         `Mobile platforms detected (${stack.platforms.join(", ")}, framework: ${stack.mobileFramework}).`,
         stack.mobileFramework === "flutter"
-          ? "Run `flutter test` / `flutter build apk --debug` and test on Android emulator (`adb -s emulator-XXXX`) or iOS simulator (`xcrun simctl`) per Abould-QA-Skill references/07-stack-adaptation.md."
-          : "Run Jest/Detox/Maestro mobile tests and verify Android/iOS emulator or simulator builds per Abould-QA-Skill references/07-stack-adaptation.md.",
+          ? `Run \`flutter test\` / \`flutter build apk --debug\` and test on Android emulator (\`adb -s emulator-XXXX\`) or iOS simulator (\`xcrun simctl\`) per ${path.join(rootDir, "references", "mobile-testing.md")}.`
+          : `Run Jest/Detox/Maestro mobile tests and verify Android/iOS emulator or simulator builds per ${path.join(rootDir, "references", "mobile-testing.md")}.`,
       ].join("\n")
     : "";
 
   const baseSystem = [
-    "Run the `abould-autotest` skill strictly against the local E0 build only.",
+    "Run the `abould-autotest` module strictly against the local E0 build only.",
     skillHint,
     `Detected stack: ${formatStackSummary(stack)}.`,
     mobileGuidance,
@@ -78,6 +89,13 @@ export function writeQaProjectYaml(
   fs.mkdirSync(path.join(qaDir, "regression"), { recursive: true });
 
   const stack = detectedStack ?? detectStackFromRepo(path.join(runDir, "repo"), config.stack);
+  const stackFile = readStackJson(runDir);
+  const hasStackMobile = String(stackFile.layers?.mobile ?? "none") !== "none";
+  const platforms = Array.from(new Set([
+    ...stack.platforms,
+    ...(hasStackMobile ? ["android", "ios"] : []),
+  ]));
+
   const targetUrl = config.qa?.target_url || localUrl;
   const apiUrl = config.qa?.api_url || (targetUrl ? `${targetUrl.replace(/\/+$/, "")}/api` : "");
 
@@ -90,7 +108,7 @@ export function writeQaProjectYaml(
       const port = u.port || (u.protocol === "https:" ? "443" : "80");
       allowedHosts.add(`127.0.0.1:${port}`);
       allowedHosts.add(`localhost:${port}`);
-      if (stack.hasMobile) {
+      if (stack.hasMobile || hasStackMobile) {
         allowedHosts.add(`10.0.2.2:${port}`);
       }
     } catch {
@@ -101,7 +119,7 @@ export function writeQaProjectYaml(
   const lines = [
     `project:`,
     `  name: "${config.project}"`,
-    `  platforms: [${stack.platforms.join(", ")}]`,
+    `  platforms: [${platforms.join(", ")}]`,
     `  environments:`,
     `    live_urls: {public: "", admin: "", api: ""}`,
     `    staging_exists: false`,
@@ -142,6 +160,7 @@ export async function runTester(
   runDir: string,
   config: AutopilotConfig,
   loopNumber: number,
+  feedback?: string,
 ): Promise<{ result: AgentRunResult; verdict: string }> {
   const buildPath = path.join(runDir, "build.json");
   const buildDoc = fs.existsSync(buildPath)
@@ -168,6 +187,8 @@ export async function runTester(
     `Platforms: ${detectedStack.platforms.join(", ")}.`,
     ...targetLines,
     runMode === "retest" ? `Scope file: ${path.join(qaDir, "scope.txt")}` : "",
+    `UI MATCH (required when design/screens.json exists): screenshot every screen at 390px/1280px to ${path.join(qaDir, "uimatch")}/<slug>-built.png, compare against ${path.join(runDir, "design")}/<screen.preview>, and write ${path.join(qaDir, "uimatch.json")} (score 1-5; raise F-UI-* finding if < 3.5).`,
+    feedback ? `Fix previous QA gate feedback:\n${feedback}` : "",
     `Write qa/merged.json and stop only when qa_stopgate.py passes.`,
   ].filter(Boolean).join("\n");
 
@@ -175,6 +196,22 @@ export async function runTester(
     maxTurns: config.budget.max_turns_per_task,
     timeoutMin: config.budget.max_minutes_per_task,
     mockHandler: () => {
+      try {
+        const screensPath = path.join(runDir, "design", "screens.json");
+        if (fs.existsSync(screensPath)) {
+          const sc = (JSON.parse(fs.readFileSync(screensPath, "utf-8")).screens ?? []) as Array<{ name: string }>;
+          fs.mkdirSync(path.join(qaDir, "uimatch"), { recursive: true });
+          const rows = sc.map((s) => {
+            const slug = s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+            fs.writeFileSync(path.join(qaDir, "uimatch", `${slug}-built.png`), "mock", "utf-8");
+            return { name: s.name, score: 4.4, built: `uimatch/${slug}-built.png`, reference: `design/preview/${slug}.html`, findings: [], notes: "mock" };
+          });
+          fs.writeFileSync(path.join(qaDir, "uimatch.json"), JSON.stringify({ screens: rows }, null, 2), "utf-8");
+        }
+      } catch {
+        // ignore if no screens
+      }
+
       const qaEvidenceDir = path.join(qaDir, "evidence", "F-ORD-001");
       fs.mkdirSync(qaEvidenceDir, { recursive: true });
       fs.writeFileSync(path.join(qaEvidenceDir, "note.txt"), "Screenshot/log evidence for F-ORD-001", "utf-8");

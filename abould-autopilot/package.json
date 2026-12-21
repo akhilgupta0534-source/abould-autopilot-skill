@@ -6,6 +6,10 @@
   "scripts": {
     "autopilot": "node --no-warnings --experimental-strip-types src/orchestrator.ts",
     "board": "node --no-warnings --experimental-strip-types board/server.ts",
+    "daemon": "node --no-warnings --experimental-strip-types src/daemon.ts",
+    "service:install": "sh scripts/install-service.sh",
+    "service:uninstall": "sh scripts/install-service.sh --uninstall",
+    "answer": "node --no-warnings --experimental-strip-types src/answer.ts",
     "test": "node --no-warnings --experimental-strip-types --test tests/ts/*.test.ts",
     "test:gates": "python3 -m unittest discover -s tests/gates -v",
     "test:all": "npm run test:gates && npm test",
