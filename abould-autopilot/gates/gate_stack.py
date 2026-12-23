@@ -12,7 +12,7 @@ SHAPES = {"A", "B", "C", "D"}
 KNOWN = {
     "mobile": {"flutter", "flutterflow", "react-native", "none"},
     "web": {"nextjs", "nextjs-static", "none"},
-    "db": {"postgres-prisma", "firebase", "firestore", "supabase", "none"},
+    "db": {"postgres-prisma", "firebase", "firestore", "supabase", "sqlite", "sqflite", "drift", "expo-sqlite", "watermelondb", "none"},
 }
 
 

@@ -28,7 +28,7 @@ export const REPO_ROOT = path.resolve(__dirname, "..");
 function runPythonGate(scriptName: string, args: string[]): { exitCode: number; result: GateResult | null; raw: string } {
   const scriptPath = path.join(REPO_ROOT, "gates", scriptName);
   try {
-    const out = execFileSync("python3", [scriptPath, ...args], {
+    const out = execFileSync("python3", ["-I", scriptPath, ...args], {
       cwd: REPO_ROOT,
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -582,6 +582,22 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     if (!bCheck.ok) return halt(bCheck.reason ?? "stopped");
 
     events.emit("stage", { stage: "DESIGN_CONTRACT" });
+    // Auto-extract PNG keyframes if a reference video (.mp4/.mov/.webm) is present
+    const refDir = path.join(runDir, "design", "reference");
+    const videoExts = [".mp4", ".mov", ".webm"];
+    const refVideos: string[] = [];
+    for (const scanDir of [runDir, refDir]) {
+      if (!fs.existsSync(scanDir)) continue;
+      for (const entry of fs.readdirSync(scanDir)) {
+        if (videoExts.includes(path.extname(entry).toLowerCase())) {
+          refVideos.push(path.join(scanDir, entry));
+        }
+      }
+    }
+    if (refVideos.length > 0 && !fs.existsSync(path.join(refDir, "frames.json"))) {
+      const vf = runTextGate("extract_video_frames.py", ["--video", refVideos[0], "--out", refDir, "--fps", "0.8", "--max-frames", "12"]);
+      events.emit("gate", { gate: "video_frames", pass: vf.exitCode === 0 });
+    }
     state.agents.designer = { status: "busy", task: "abould-design" };
     state.agents.architect = { status: "busy", task: "contracts" };
     saveState(runDir, state);
@@ -697,6 +713,10 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       state.agents.integrator = { status: "busy", task: "merge+review" };
       saveState(runDir, state);
 
+      if (fs.existsSync(path.join(repoDir, ".git"))) {
+        runTextGate("checkpoint_stage.py", ["tag", "--repo", repoDir, "--run", state.run, "--stage", `integrate-${state.loop}`]);
+      }
+
       const intRes = await runIntegrator(REPO_ROOT, runDir, config);
       recordSpend(state, intRes.tokens, intRes.cost_usd, intRes.duration_min);
       if (!intRes.ok) {
@@ -716,6 +736,43 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       if (buildGate.exitCode !== 0) {
         return halt(`Build gate failed: ${buildGate.result?.feedback ?? buildGate.raw}`, "FAILED");
       }
+      if (config.execution_mode !== "mock") {
+        const nt = runTextGate("check_native_tools.py", ["--repo", repoDir, "--strict"]);
+        try {
+          fs.writeFileSync(path.join(runDir, "native_tools.json"), nt.raw, "utf-8");
+        } catch {
+          // non-fatal telemetry write
+        }
+        events.emit("gate", { gate: "native_tools", pass: nt.exitCode === 0 });
+        if (nt.exitCode !== 0) {
+          return halt(`Native static/security checks failed: ${nt.raw.slice(-300)}`, "FAILED");
+        }
+
+        const hqArgs = ["--repo", repoDir];
+        try {
+          const buildPath = path.join(runDir, "build.json");
+          if (fs.existsSync(buildPath)) {
+            const bdoc = JSON.parse(fs.readFileSync(buildPath, "utf-8")) as { health_url?: string; base_url?: string };
+            const rawUrl = bdoc.base_url || bdoc.health_url || "";
+            if (rawUrl) {
+              const u = new URL(rawUrl);
+              hqArgs.push("--base-url", u.origin, "--strict");
+            }
+          }
+        } catch {
+          // non-fatal build.json parse
+        }
+        const hq = runTextGate("check_heavy_qa.py", hqArgs);
+        try {
+          fs.writeFileSync(path.join(runDir, "heavy_qa.json"), hq.raw, "utf-8");
+        } catch {
+          // non-fatal telemetry write
+        }
+        events.emit("gate", { gate: "heavy_qa", pass: hq.exitCode === 0 });
+        if (hq.exitCode !== 0) {
+          return halt(`Heavy QA gate failed: ${hq.raw.slice(-300)}`, "FAILED");
+        }
+      }
       setStage(runDir, state, "TEST");
     }
 
@@ -727,7 +784,9 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       let { result: testRes, verdict } = await runTester(REPO_ROOT, runDir, config, state.loop);
       recordSpend(state, testRes.tokens, testRes.cost_usd, testRes.duration_min);
       if (fs.existsSync(path.join(runDir, "design", "screens.json"))) {
-        const um = runPythonGate("check_uimatch.py", ["--run", runDir]);
+        const umArgs = ["--run", runDir];
+        if (config.execution_mode !== "mock") umArgs.push("--strict-images", "--min-similarity", "0.55");
+        const um = runPythonGate("check_uimatch.py", umArgs);
         events.emit("gate", { gate: "uimatch", pass: um.exitCode === 0 });
         if (um.exitCode !== 0) {
           const again = await runTester(REPO_ROOT, runDir, config, state.loop, um.result?.feedback ?? um.raw);
@@ -862,6 +921,14 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     }
     state.awaiting_human = "release_approval";
     saveState(runDir, state);
+    const tel = runTextGate("telemetry_summary.py", ["--run", runDir]);
+    if (tel.exitCode === 0 && tel.raw.trim().startsWith("{")) {
+      try {
+        fs.writeFileSync(path.join(runDir, "telemetry.json"), tel.raw, "utf-8");
+      } catch {
+        // non-fatal telemetry write
+      }
+    }
     const metrics = computeMetrics(events.readAll());
     const relEv = events.emit("release_ready", {
       verdict: state.verdict ?? "READY",

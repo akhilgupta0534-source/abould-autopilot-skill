@@ -40,6 +40,16 @@ One PRD in, one finished local app and report out. Do not stop to ask "should I 
 
 `INTAKE` → `PLAN` → `STACK` → `REQUIREMENTS` → `APPROVE` → (`DESIGN` || `CONTRACT`) → `BUILD` → `INTEGRATE` → `TEST` (`+ UIMATCH`) → (`FIX` → `INTEGRATE` → `TEST`)* → `RELEASE`
 
+## Mandatory Artifact & QA Integrity Rules
+
+1. **No skipped run artifacts.** Every run must emit `runs/<run>/{state.json,events.jsonl,tasks.json,plan.md}` and per-task `tasks/<id>/{gate.json,review.json,build.json}`.
+2. **Enforced worktrees.** Build tasks run in isolated git worktrees (`wt/data`, `wt/backend`, `wt/frontend`) with disjoint `owns` globs — never bypass with a single direct commit on `integration`.
+3. **Design gate compliance.** `design/tokens.json` (`light.{bg,surface,text,muted,primary,border}` + `dark.*`), `design/style-spec.md`, `design/preview/*.html`, `design/handoff.md` (`loading`, `empty`, `error`, `success` states), and `design/screens.json` (with `preview` paths plus `splash`/`onboarding` for mobile) must pass `gates/gate_design.py`.
+4. **Fail-closed UI match.** `qa/uimatch.json` and real built screenshots are required and checked by `gates/check_uimatch.py`.
+5. **Real UI-interaction tests.** Widget/E2E tests must drive actual UI interactions (tap, type, submit across CRUD, empty, and error states) — controller-only assertions are insufficient.
+6. **Re-run QA after post-build edits.** Any change after QA (new screens, theme tweaks, bug fixes) invalidates prior results: re-run affected tests, `gates/gate_build.py`, and QA, and leave a **clean committed git tree** (no uncommitted/untracked drift).
+7. **Windows support.** On Windows PowerShell, use `install.ps1` and `scripts/stop-gate.ps1` (and `modules/design/scripts/stop-gate.ps1`).
+
 ## Running
 
 ```bash
@@ -52,6 +62,8 @@ npm run daemon                                                         # Watch i
 ## References
 
 - [references/industry-engineering-playbook.md](references/industry-engineering-playbook.md) — Multi-tenant RBAC, DB indexes, TOCTOU locks, state-machine guards & `V1–V8` chaos checks
+- [references/design-style.md](references/design-style.md) — Core visual styles, tokens, and contrast rules
+- [references/design-craft.md](references/design-craft.md) — Figma MCP, bespoke illustrations, 3D/shaders, motion choreography & screen-reader QA
 - [references/stack-selection.md](references/stack-selection.md) — Tech stack shapes (`A–D`) and template selection
 - [references/requirements-check.md](references/requirements-check.md) — Env keys, live-key guard, and one-time ask
 - [references/contracts.md](references/contracts.md) — Run folder layout and JSON schemas

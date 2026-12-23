@@ -12,7 +12,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from _common import load_json, run_cmd, write_gate_json
+from _common import get_git_receipt, load_json, run_cmd, write_gate_json
 
 
 def main() -> int:
@@ -28,17 +28,27 @@ def main() -> int:
     checks: list[dict] = []
     feedback: list[str] = []
 
-    # 1. Clean git merge state
+    # 1. Clean git merge state (no conflicts, no uncommitted/untracked drift)
     rc, st_out = run_cmd(["git", "status", "--porcelain"], args.repo, timeout=30)
-    conflict_lines = [l for l in st_out.splitlines() if l[:2] in ("UU", "AA", "DD", "AU", "UA", "DU", "UD")]
-    merge_ok = rc == 0 and not conflict_lines
+    st_lines = [l for l in st_out.splitlines() if l.strip()]
+    conflict_lines = [l for l in st_lines if l[:2] in ("UU", "AA", "DD", "AU", "UA", "DU", "UD")]
+    dirty_lines = [l for l in st_lines if l not in conflict_lines]
+    merge_ok = rc == 0 and not conflict_lines and not dirty_lines
+    if conflict_lines:
+        merge_detail = f"conflicts: {conflict_lines}"
+    elif dirty_lines:
+        merge_detail = f"uncommitted/untracked files ({len(dirty_lines)}): {dirty_lines[:5]}"
+    elif rc != 0:
+        merge_detail = f"git status failed (rc={rc}): {st_out}"
+    else:
+        merge_detail = "clean integration tree"
     checks.append({
         "name": "merge_clean",
         "ok": merge_ok,
-        "detail": f"conflicts: {conflict_lines}" if conflict_lines else "clean integration tree",
+        "detail": merge_detail,
     })
     if not merge_ok:
-        feedback.append(f"Unresolved merge conflicts: {conflict_lines or st_out}")
+        feedback.append(f"Integration tree not clean: {merge_detail}")
 
     # 2. Code review report check
     review_ok = False
@@ -49,13 +59,13 @@ def main() -> int:
             conflicts = rev.get("conflicts") or []
             blockers = [f for f in (rev.get("findings") or []) if f.get("severity") in ("blocker", "critical") and f.get("status", "open") == "open"]
             areas = rev.get("areas_checked") or []
-            review_ok = (not conflicts) and (not blockers) and (len(areas) >= 12 or rev.get("pass") is True)
+            review_ok = (not conflicts) and (not blockers) and (len(areas) >= 12 and rev.get("pass") is True)
             if conflicts:
                 review_detail = f"merge conflicts escalated: {conflicts}"
             elif blockers:
                 review_detail = f"{len(blockers)} open blocker review findings"
             elif not review_ok:
-                review_detail = "review.json did not complete 12-area checklist or pass=true"
+                review_detail = f"review.json must have >=12 areas_checked (got {len(areas)}) AND pass=true (got {rev.get('pass')!r})"
             else:
                 review_detail = "12-area code review clean"
         except Exception as exc:
@@ -106,6 +116,7 @@ def main() -> int:
         if not health_ok:
             feedback.append(f"Health endpoint check failed ({health_url}): {health_detail}")
 
+    receipt = get_git_receipt(args.repo)
     passed = all(c["ok"] for c in checks)
     payload = write_gate_json(
         args.out or None,
@@ -114,6 +125,7 @@ def main() -> int:
         passed,
         checks,
         "Build gate passed." if passed else " | ".join(feedback),
+        {"receipt": receipt},
     )
     print(json.dumps(payload, indent=2))
     return 0 if passed else 1

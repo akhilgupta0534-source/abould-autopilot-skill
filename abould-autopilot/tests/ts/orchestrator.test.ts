@@ -162,7 +162,7 @@ test("Multi-stack templates, sibling skills discovery, and WhatsApp control_dir 
   assert.ok(qaSkill && (qaSkill.endsWith("GUIDE.md") || qaSkill.endsWith("SKILL.md")));
 
   process.env.ABOULD_OPS_CONTROL_DIR = "/tmp/custom-abould-ops-ctrl";
-  assert.equal(resolveControlDir("auto", "/tmp/run1"), "/tmp/custom-abould-ops-ctrl");
+  assert.equal(resolveControlDir("auto", "/tmp/run1"), path.resolve("/tmp/custom-abould-ops-ctrl"));
   delete process.env.ABOULD_OPS_CONTROL_DIR;
   const fallbackDir = resolveControlDir("./runs/control", "/tmp/run1");
   assert.ok(fallbackDir?.endsWith("control"));

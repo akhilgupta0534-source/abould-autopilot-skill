@@ -389,3 +389,211 @@ class UiMatchAndStackGateTests(unittest.TestCase):
             self.assertEqual(rc_r, 0)
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+    def test_audit_regression_fixes(self) -> None:
+        d = tempfile.mkdtemp(prefix="abould_audit_fix_")
+        try:
+            # 1. check_uimatch fails closed when design/screens.json is missing
+            rc_ui = subprocess.run([sys.executable, os.path.join(GATES_DIR, "check_uimatch.py"), "--run", d], capture_output=True).returncode
+            self.assertEqual(rc_ui, 1)
+
+            # 2. gate_build rejects empty review AND dirty/untracked files
+            wt = os.path.join(d, "wt")
+            os.makedirs(wt, exist_ok=True)
+            subprocess.run(["git", "init"], cwd=wt, check=True, stdout=subprocess.PIPE)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=wt, check=True)
+            subprocess.run(["git", "config", "user.email", "t@t.local"], cwd=wt, check=True)
+            with open(os.path.join(wt, "README.md"), "w", encoding="utf-8") as fh:
+                fh.write("init\n")
+            subprocess.run(["git", "add", "-A"], cwd=wt, check=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=wt, check=True, stdout=subprocess.PIPE)
+
+            empty_rev = os.path.join(d, "rev_empty.json")
+            with open(empty_rev, "w", encoding="utf-8") as fh:
+                json.dump({"pass": True, "areas_checked": [], "conflicts": [], "findings": []}, fh)
+            rc_rev, res_rev = run_gate("gate_build.py", ["--repo", wt, "--review", empty_rev])
+            self.assertEqual(rc_rev, 1)
+            checks_rev = {c["name"]: c["ok"] for c in res_rev["checks"]}
+            self.assertFalse(checks_rev["code_review_clean"])
+
+            with open(os.path.join(wt, "drift.txt"), "w", encoding="utf-8") as fh:
+                fh.write("untracked\n")
+            full_rev = os.path.join(d, "rev_full.json")
+            with open(full_rev, "w", encoding="utf-8") as fh:
+                json.dump({"pass": True, "areas_checked": [f"a{i}" for i in range(12)], "conflicts": [], "findings": []}, fh)
+            rc_dirty, res_dirty = run_gate("gate_build.py", ["--repo", wt, "--review", full_rev])
+            self.assertEqual(rc_dirty, 1)
+            checks_dirty = {c["name"]: c["ok"] for c in res_dirty["checks"]}
+            self.assertFalse(checks_dirty["merge_clean"])
+
+            # 3. gate_contract --local-only passes with schema.sql and fails without --schema
+            tasks_local = os.path.join(d, "tasks_local.json")
+            schema_sql = os.path.join(d, "schema.sql")
+            with open(tasks_local, "w", encoding="utf-8") as fh:
+                json.dump({"tasks": [{"id": "T01", "owner": "data", "owns": ["lib/data/db/**"], "reqs": ["R1"], "depends_on": [], "done_when": ["ok"]}]}, fh)
+            with open(schema_sql, "w", encoding="utf-8") as fh:
+                fh.write("CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL);\n")
+            rc_loc_ok, _ = run_gate("gate_contract.py", ["--local-only", "--tasks", tasks_local, "--schema", schema_sql])
+            self.assertEqual(rc_loc_ok, 0)
+            rc_loc_bad, _ = run_gate("gate_contract.py", ["--local-only", "--tasks", tasks_local])
+            self.assertEqual(rc_loc_bad, 1)
+
+            # 4. gate_stack recognizes sqlite/sqflite/drift
+            stack_p = os.path.join(d, "stack.json")
+            with open(stack_p, "w", encoding="utf-8") as fh:
+                json.dump({
+                    "shape": "B",
+                    "platforms": ["android"],
+                    "layers": {"mobile": "flutter", "web": "none", "db": "sqflite"},
+                    "test_cmds": {"mobile": "flutter test"},
+                    "services_needing_keys": [],
+                    "reasons": {"mobile": "offline app", "db": "local sqlite"},
+                }, fh)
+            with open(os.path.join(d, "stack.md"), "w", encoding="utf-8") as fh:
+                fh.write("# Stack\n")
+            st_proc = subprocess.run([sys.executable, os.path.join(GATES_DIR, "gate_stack.py"), stack_p], capture_output=True, text=True)
+            self.assertEqual(st_proc.returncode, 0)
+            self.assertNotIn("outside the usual set", st_proc.stdout)
+
+            # 5. route_bug uses .dart for Flutter tasks
+            merged_dart = os.path.join(d, "merged_dart.json")
+            with open(merged_dart, "w", encoding="utf-8") as fh:
+                json.dump({"findings": [{"id": "F-NOTE-001", "title": "Crash", "severity": "high", "status": "confirmed", "classification": "product_defect", "where": "lib/data/db/app_db.dart"}]}, fh)
+            rc_rb, res_rb = run_gate("route_bug.py", ["--merged", merged_dart, "--tasks", tasks_local, "--bugs-dir", os.path.join(d, "bugs")])
+            self.assertEqual(rc_rb, 0)
+            self.assertTrue(res_rb["bugs"][0]["regression_test"].endswith(".dart"))
+
+            # 6. check_requirements flags AIza live key and runs cli safely without shell=True
+            req_p = os.path.join(d, "req.json")
+            env_p = os.path.join(d, ".env")
+            with open(req_p, "w", encoding="utf-8") as fh:
+                json.dump({"items": [{"id": "FIREBASE_API_KEY", "kind": "env", "required": True}]}, fh)
+            with open(env_p, "w", encoding="utf-8") as fh:
+                fh.write("FIREBASE_API_KEY=AIzaSyFakeTestKey123456\n")
+            rc_aiza = subprocess.run([sys.executable, os.path.join(GATES_DIR, "check_requirements.py"), req_p, "--env", env_p], capture_output=True).returncode
+            self.assertEqual(rc_aiza, 10)
+
+            # 7. gate_plan rejects frontend owning analysis_options.yaml / lib/data/db/ / contracts/schema.sql
+            prd_p = os.path.join(d, "prd.md")
+            with open(prd_p, "w", encoding="utf-8") as fh:
+                fh.write("- R1: notes\n")
+            tasks_bad_own = os.path.join(d, "tasks_bad_own.json")
+            with open(tasks_bad_own, "w", encoding="utf-8") as fh:
+                json.dump({"tasks": [{"id": "T01", "owner": "frontend", "owns": ["analysis_options.yaml", "lib/data/db/x.dart", "contracts/schema.sql"], "reqs": ["R1"], "depends_on": [], "done_when": ["ok"]}]}, fh)
+            rc_gp, res_gp = run_gate("gate_plan.py", ["--prd", prd_p, "--tasks", tasks_bad_own])
+            self.assertEqual(rc_gp, 1)
+            checks_gp = {c["name"]: c["ok"] for c in res_gp["checks"]}
+            self.assertFalse(checks_gp["unique_ownership"])
+
+            # 8. gate_task catches Dart skip:true, testWidgets, *_test.dart outside /test/, print(secret), rawQuery interp, and bloated diff
+            wt_dart = os.path.join(d, "wt_dart")
+            os.makedirs(os.path.join(wt_dart, "lib"), exist_ok=True)
+            subprocess.run(["git", "init"], cwd=wt_dart, check=True, stdout=subprocess.PIPE)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=wt_dart, check=True)
+            subprocess.run(["git", "config", "user.email", "t@t.local"], cwd=wt_dart, check=True)
+            with open(os.path.join(wt_dart, "lib", "widget_test.dart"), "w", encoding="utf-8") as fh:
+                fh.write("void main() { testWidgets('loads', (t) async {}); }\n")
+            with open(os.path.join(wt_dart, "lib", "repo.dart"), "w", encoding="utf-8") as fh:
+                fh.write("class Repo {}\n")
+            subprocess.run(["git", "add", "-A"], cwd=wt_dart, check=True)
+            subprocess.run(["git", "commit", "-m", "base"], cwd=wt_dart, check=True, stdout=subprocess.PIPE)
+            base_dart = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=wt_dart, text=True).strip()
+
+            with open(os.path.join(wt_dart, "lib", "widget_test.dart"), "w", encoding="utf-8") as fh:
+                fh.write("void main() { testWidgets('loads', (t) async {}, skip: true); }\n")
+            with open(os.path.join(wt_dart, "lib", "repo.dart"), "w", encoding="utf-8") as fh:
+                fh.write("class Repo { void f(String q) { print(secret); db.rawQuery('SELECT $q'); } }\n")
+            subprocess.run(["git", "add", "-A"], cwd=wt_dart, check=True)
+            subprocess.run(["git", "commit", "-m", "dart_cheat"], cwd=wt_dart, check=True, stdout=subprocess.PIPE)
+            sha_dart = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=wt_dart, text=True).strip()
+
+            tasks_dart = os.path.join(d, "tasks_dart.json")
+            with open(tasks_dart, "w", encoding="utf-8") as fh:
+                json.dump({"tasks": [{"id": "T09", "owner": "frontend", "owns": ["lib/**"], "reqs": ["R1"], "depends_on": [], "done_when": ["ok"]}]}, fh)
+            report_dart = os.path.join(d, "report_dart.json")
+            with open(report_dart, "w", encoding="utf-8") as fh:
+                json.dump({
+                    "task": "T09", "agent": "frontend", "branch": "wt/frontend", "commit": sha_dart,
+                    "files_changed": ["lib/widget_test.dart", "lib/repo.dart"],
+                    "tests": [{"cmd": "python3 -c \"print('ok')\"", "exit": 0}],
+                    "done_when": [{"item": "ok", "ok": True}],
+                    "contract_change_needed": False,
+                }, fh)
+            rc_d, res_d = run_gate(
+                "gate_task.py",
+                ["--task", "T09", "--tasks", tasks_dart, "--report", report_dart, "--worktree", wt_dart, "--base-commit", base_dart, "--min-reuse", "101"],
+            )
+            self.assertEqual(rc_d, 1)
+            checks_d = {c["name"]: c["ok"] for c in res_d["checks"]}
+            self.assertFalse(checks_d["no_skipped_tests"])
+            self.assertFalse(checks_d["code_hygiene"])
+            self.assertFalse(checks_d["diff_hygiene"])
+
+            # 9. Non-REST contracts (--graphql, --proto) and expo-sqlite/watermelondb
+            gql_p = os.path.join(d, "schema.graphql")
+            with open(gql_p, "w", encoding="utf-8") as fh:
+                fh.write("type Query { health: String! }\n")
+            rc_gql, _ = run_gate("gate_contract.py", ["--graphql", gql_p, "--tasks", tasks_local])
+            self.assertEqual(rc_gql, 0)
+
+            proto_p = os.path.join(d, "service.proto")
+            with open(proto_p, "w", encoding="utf-8") as fh:
+                fh.write("syntax = \"proto3\";\nservice HealthService { rpc Check (Req) returns (Res); }\n")
+            rc_proto, _ = run_gate("gate_contract.py", ["--proto", proto_p, "--tasks", tasks_local])
+            self.assertEqual(rc_proto, 0)
+
+            trpc_p = os.path.join(d, "router.ts")
+            with open(trpc_p, "w", encoding="utf-8") as fh:
+                fh.write("export const appRouter = router({ health: publicProcedure.query(() => 'ok') });\n")
+            rc_trpc, _ = run_gate("gate_contract.py", ["--trpc", trpc_p, "--tasks", tasks_local])
+            self.assertEqual(rc_trpc, 0)
+
+            for db_name in ("expo-sqlite", "watermelondb"):
+                with open(stack_p, "w", encoding="utf-8") as fh:
+                    json.dump({
+                        "shape": "B",
+                        "platforms": ["android"],
+                        "layers": {"mobile": "react-native", "web": "none", "db": db_name},
+                        "test_cmds": {"mobile": "npm test"},
+                        "services_needing_keys": [],
+                        "reasons": {"mobile": "offline", "db": "local"},
+                    }, fh)
+                p_db = subprocess.run([sys.executable, os.path.join(GATES_DIR, "gate_stack.py"), stack_p], capture_output=True, text=True)
+                self.assertEqual(p_db.returncode, 0)
+                self.assertNotIn("outside the usual set", p_db.stdout)
+
+            # 10. Sec 10: SHA-bound receipt, checkpoint_stage, telemetry_summary, check_native_tools, golden_prds.json
+            self.assertIn("receipt", res_d)
+            self.assertTrue(res_d["receipt"]["head_sha"])
+            self.assertTrue(res_d["receipt"]["tree_clean"])
+
+            cp_tag = subprocess.run([sys.executable, os.path.join(GATES_DIR, "checkpoint_stage.py"), "tag", "--repo", wt_dart, "--run", "bench-1", "--stage", "BUILD"], capture_output=True, text=True)
+            self.assertEqual(cp_tag.returncode, 0)
+            cp_list = subprocess.run([sys.executable, os.path.join(GATES_DIR, "checkpoint_stage.py"), "list", "--repo", wt_dart, "--run", "bench-1"], capture_output=True, text=True)
+            self.assertEqual(cp_list.returncode, 0)
+            self.assertIn("autopilot/bench-1/build", cp_list.stdout)
+
+            run_dir = os.path.join(d, "run_tel")
+            os.makedirs(os.path.join(run_dir, "tasks", "T01"), exist_ok=True)
+            with open(os.path.join(run_dir, "events.jsonl"), "w", encoding="utf-8") as fh:
+                fh.write(json.dumps({"stage": "BUILD", "type": "agent_done", "cost_usd": 1.25}) + "\n")
+                fh.write(json.dumps({"stage": "BUILD", "type": "retry", "cost_usd": 0.50}) + "\n")
+            with open(os.path.join(run_dir, "tasks", "T01", "gate.json"), "w", encoding="utf-8") as fh:
+                json.dump({"pass": True}, fh)
+            tel_proc = subprocess.run([sys.executable, os.path.join(GATES_DIR, "telemetry_summary.py"), "--run", run_dir], capture_output=True, text=True)
+            self.assertEqual(tel_proc.returncode, 0)
+            tel = json.loads(tel_proc.stdout)
+            self.assertEqual(tel["cost_usd_total"], 1.75)
+            self.assertEqual(tel["retries"], 1)
+            self.assertEqual(tel["gates"]["pass_rate"], 1.0)
+
+            nt_proc = subprocess.run([sys.executable, os.path.join(GATES_DIR, "check_native_tools.py"), "--repo", d], capture_output=True, text=True)
+            self.assertEqual(nt_proc.returncode, 0)
+
+            golden_p = os.path.join(REPO_ROOT, "tests", "benchmarks", "golden_prds.json")
+            self.assertTrue(os.path.isfile(golden_p))
+            with open(golden_p, encoding="utf-8") as fh:
+                golden_doc = json.load(fh)
+            self.assertGreaterEqual(len(golden_doc.get("benchmarks", [])), 3)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)

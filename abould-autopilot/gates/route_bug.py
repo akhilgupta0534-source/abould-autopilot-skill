@@ -100,8 +100,27 @@ def main() -> int:
     parser.add_argument("--bugs-dir", required=True, help="Directory to write bugs/B*.json")
     parser.add_argument("--scope-out", default="", help="Optional path to write qa/scope.txt for retest")
     parser.add_argument("--loop", type=int, default=1, help="Current fix loop number")
+    parser.add_argument("--stack", default="", help="Optional path to stack.json to pick regression test extension (.dart vs .spec.ts)")
     parser.add_argument("--out", default="", help="Optional summary JSON output path")
     args = parser.parse_args()
+
+    is_dart = False
+    stack_path = args.stack or os.path.join(os.path.dirname(os.path.abspath(args.tasks)), "stack.json")
+    if os.path.isfile(stack_path):
+        try:
+            st_doc = load_json(stack_path)
+            mobile = str((st_doc.get("layers") or {}).get("mobile", "")).lower()
+            web = str((st_doc.get("layers") or {}).get("web", "none")).lower()
+            if mobile in ("flutter", "flutterflow", "dart") and web in ("", "none"):
+                is_dart = True
+        except Exception:
+            pass
+    if not is_dart:
+        try:
+            _td = load_json(args.tasks)
+            is_dart = any(str(g).endswith(".dart") for t in _td.get("tasks", []) for g in (t.get("owns") or []))
+        except Exception:
+            pass
 
     merged = load_json(args.merged)
     tasks_doc = load_json(args.tasks)
@@ -168,7 +187,7 @@ def main() -> int:
             "suspect_files": suspect_files,
             "owner": owner,
             "routing_reason": reason,
-            "regression_test": str((f.get("regression") or {}).get("test_path") or f"qa/regression/{fid}.spec.ts"),
+            "regression_test": str((f.get("regression") or {}).get("test_path") or (f"qa/regression/{fid}_test.dart" if is_dart else f"qa/regression/{fid}.spec.ts")),
             "loop": loop_num,
             "status": "sent",
         }

@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--brand", default="")
     ap.add_argument("--single-palette", action="store_true")
+    ap.add_argument("--require-craft-tokens", action="store_true", help="Require gradients, motion, and shadows tokens")
     a = ap.parse_args()
     d = os.path.join(a.run, "design")
     errors = []
@@ -99,6 +100,26 @@ def main():
         for k in ("spacing", "radius"):
             if not isinstance(tokens.get(k), dict) or not tokens[k]:
                 errors.append(f"tokens.{k} missing")
+        for ck in ("gradients", "motion", "shadows"):
+            val = tokens.get(ck)
+            if val is None:
+                if a.require_craft_tokens:
+                    errors.append(f"tokens.{ck} missing (--require-craft-tokens)")
+                continue
+            if not isinstance(val, dict) or not val:
+                errors.append(f"tokens.{ck} must be a non-empty object")
+                continue
+            if ck == "gradients":
+                for gname, gdef in val.items():
+                    stops = gdef.get("stops") if isinstance(gdef, dict) else gdef
+                    if not isinstance(stops, list) or len(stops) < 2:
+                        errors.append(f"tokens.gradients.{gname} must have >= 2 hex colour stops")
+                    elif not all(re.match(r"^#[0-9a-fA-F]{3,8}$", str(st)) for st in stops):
+                        errors.append(f"tokens.gradients.{gname} contains non-hex stop(s)")
+            elif ck == "motion":
+                for mname, mval in val.items():
+                    if not isinstance(mval, (int, float)) or mval < 0 or mval > 2000:
+                        errors.append(f"tokens.motion.{mname} must be a duration in ms (0..2000)")
         light = tokens.get("light") or {}
         if light.get("primary") and light["primary"].lower() != brand["primary"].lower():
             errors.append(f"tokens.light.primary {light['primary']} does not match the brand primary {brand['primary']}")
