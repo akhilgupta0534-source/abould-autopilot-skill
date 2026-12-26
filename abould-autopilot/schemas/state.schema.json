@@ -9,7 +9,7 @@
     "project": { "type": "string" },
     "stage": {
       "type": "string",
-      "enum": ["INTAKE", "PLAN", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE", "STOPPED", "FAILED"]
+      "enum": ["INTAKE", "PLAN", "STACK", "REQUIREMENTS", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE", "STOPPED", "FAILED"]
     },
     "loop": { "type": "integer", "minimum": 0 },
     "agents": {

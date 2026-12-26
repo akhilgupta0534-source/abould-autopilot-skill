@@ -138,9 +138,18 @@ async function waitForPlanApproval(
     return true;
   }
 
-  const demoAutoMin = config.demo_mode?.enabled ? Number(config.demo_mode.auto_approve_plan_after_min ?? 15) : 0;
+  if (state.awaiting_human !== "plan_approval") {
+    state.awaiting_human = "plan_approval";
+    saveState(runDir, state);
+  }
+
+  const timeoutMin = config.ask_timeout_min && config.ask_timeout_min > 0
+    ? Number(config.ask_timeout_min)
+    : config.demo_mode?.enabled
+      ? Number(config.demo_mode.auto_approve_plan_after_min ?? 15)
+      : 0;
   const approveFile = path.join(runDir, "APPROVED");
-  const deadline = demoAutoMin > 0 ? Date.now() + demoAutoMin * 60_000 : Number.POSITIVE_INFINITY;
+  const deadline = timeoutMin > 0 ? Date.now() + timeoutMin * 60_000 : Number.POSITIVE_INFINITY;
 
   while (Date.now() < deadline) {
     if (!checkBudgetAndStop(runDir, state, config.budget).ok) {
@@ -161,9 +170,75 @@ async function waitForPlanApproval(
     await new Promise((r) => setTimeout(r, pollMs));
   }
 
+  fs.appendFileSync(
+    path.join(runDir, "assumptions.md"),
+    `\n\n## Plan approval timed out after ${timeoutMin} min\nAuto-approved and proceeded with the proposed plan and stack.\n`,
+    "utf-8",
+  );
   state.awaiting_human = null;
   saveState(runDir, state);
-  events.emit("human_ok", { what: "plan_approval", mode: "demo_timeout" });
+  events.emit("human_ok", { what: "plan_approval", mode: "timeout_auto" });
+  return true;
+}
+
+async function waitForDesignApproval(
+  runDir: string,
+  state: RunState,
+  config: AutopilotConfig,
+  events: EventLogger,
+  autoApproveNow: boolean,
+  pollMs: number,
+): Promise<boolean> {
+  if (!config.human_checkpoints.includes("design")) {
+    return true;
+  }
+  if (autoApproveNow) {
+    state.awaiting_human = null;
+    saveState(runDir, state);
+    events.emit("human_ok", { what: "design_approval", mode: "auto" });
+    return true;
+  }
+
+  state.awaiting_human = "design_approval";
+  saveState(runDir, state);
+  const waitEv = events.emit("human_wait", {
+    what: "design_approval",
+    design_dir: path.join(runDir, "design"),
+    approve_file: "DESIGN_APPROVED",
+  });
+  dispatchNotification(runDir, config, waitEv);
+
+  const designApproveFile = path.join(runDir, "DESIGN_APPROVED");
+  const timeoutMin = config.ask_timeout_min && config.ask_timeout_min > 0 ? Number(config.ask_timeout_min) : 0;
+  const deadline = timeoutMin > 0 ? Date.now() + timeoutMin * 60_000 : Number.POSITIVE_INFINITY;
+
+  while (Date.now() < deadline) {
+    if (!checkBudgetAndStop(runDir, state, config.budget).ok) {
+      return false;
+    }
+    if (fs.existsSync(designApproveFile)) {
+      state.awaiting_human = null;
+      saveState(runDir, state);
+      events.emit("human_ok", { what: "design_approval", mode: "human" });
+      return true;
+    }
+    const fresh = loadState(runDir);
+    if (fresh.awaiting_human === null) {
+      state.awaiting_human = null;
+      events.emit("human_ok", { what: "design_approval", mode: "board" });
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+
+  fs.appendFileSync(
+    path.join(runDir, "assumptions.md"),
+    `\n\n## Design approval timed out after ${timeoutMin} min\nAuto-approved and proceeded to BUILD with the generated design.\n`,
+    "utf-8",
+  );
+  state.awaiting_human = null;
+  saveState(runDir, state);
+  events.emit("human_ok", { what: "design_approval", mode: "timeout_auto" });
   return true;
 }
 
@@ -385,6 +460,7 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
   }
 
   const blockers: string[] = [];
+  let afkAutoMode = false;
   const halt = (reason: string, targetStage: "STOPPED" | "FAILED" = "STOPPED") => {
     state.blocked = reason;
     setStage(runDir, state, targetStage);
@@ -510,7 +586,8 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       const deadline = config.ask_timeout_min ? Date.now() + config.ask_timeout_min * 60_000 : Number.POSITIVE_INFINITY;
       while (!fs.existsSync(doneFile)) {
         if (Date.now() > deadline) {
-          fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## The planned ask was not answered in ${config.ask_timeout_min} min\nContinued with automatic design and mocked keys.\n`, "utf-8");
+          afkAutoMode = true;
+          fs.appendFileSync(path.join(runDir, "assumptions.md"), `\n\n## The planned ask was not answered in ${config.ask_timeout_min} min\nContinued with automatic design, mocked keys, and skipped follow-up gate waits (AFK mode).\n`, "utf-8");
           break;
         }
         if (!checkBudgetAndStop(runDir, state, config.budget).ok) return halt("Stopped while waiting for requirements");
@@ -563,7 +640,7 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
       state,
       config,
       events,
-      Boolean(opts.autoApprove),
+      Boolean(opts.autoApprove) || afkAutoMode,
       pollMs,
     );
     if (!approved) {
@@ -581,6 +658,20 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     const bCheck = checkBudgetAndStop(runDir, state, config.budget);
     if (!bCheck.ok) return halt(bCheck.reason ?? "stopped");
 
+    if (state.awaiting_human === "design_approval") {
+      const designApproved = await waitForDesignApproval(
+        runDir,
+        state,
+        config,
+        events,
+        Boolean(opts.autoApprove) || afkAutoMode,
+        pollMs,
+      );
+      if (!designApproved) {
+        return halt("Stopped while waiting for design approval");
+      }
+      setStage(runDir, state, "BUILD");
+    } else {
     events.emit("stage", { stage: "DESIGN_CONTRACT" });
     // Auto-extract PNG keyframes if a reference video (.mp4/.mov/.webm) is present
     const refDir = path.join(runDir, "design", "reference");
@@ -667,7 +758,19 @@ export async function runAutopilot(opts: OrchestratorOptions): Promise<{ runDir:
     if (!dRes.ok || !contractOk) {
       return halt("Design or Contract stage failed", "FAILED");
     }
+    const designApproved = await waitForDesignApproval(
+      runDir,
+      state,
+      config,
+      events,
+      Boolean(opts.autoApprove) || afkAutoMode,
+      pollMs,
+    );
+    if (!designApproved) {
+      return halt("Stopped while waiting for design approval");
+    }
     setStage(runDir, state, "BUILD");
+    }
   }
 
   const repoDir = path.join(runDir, "repo");

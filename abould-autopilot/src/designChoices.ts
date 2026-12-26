@@ -133,7 +133,7 @@ export function designAskText(config: AutopilotConfig, runDir: string): string {
   }
   lines.push(
     `Answer by creating ${choicePath(runDir)} like {"colour": "theme-2", "style": "glass"}.`,
-    'Use "auto" for either field to let the designer decide. If you skip this, the run chooses automatically when you create REQUIREMENTS_DONE.',
+    'Only write "auto" if you explicitly want the designer to choose on your behalf. Otherwise the run waits for your confirmation.',
     "",
   );
   return lines.join("\n");

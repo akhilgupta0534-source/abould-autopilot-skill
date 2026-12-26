@@ -36,9 +36,9 @@ st["gateBlocks"] = n
 try: json.dump(st, open(path, "w"), indent=1)
 except Exception: pass
 if n > 80: sys.exit(0)                           # safety valve: handoff must be headed NOT FINAL
-reason = ("abould-design is not finished, so you may not stop or ask the user anything. Missing: " + " | ".join(missing) +
-  ". Do the next unfinished step of SKILL.md now: fix every finding at its source, regenerate, re-run the audit, run fresh judges, "
-  "record results in state.json (step, auditErrors, judges.<name>.passStreak, openFindings, prototypeUrl), write handoff.md. "
-  "Only an external block (permission, usage limit, missing connector) may be recorded as state.json \"blocked\".")
+reason = ("abould-design is not finished. Missing: " + " | ".join(missing) +
+  ". Do the next unfinished step of SKILL.md now (fix findings, regenerate, re-run audit, run fresh judges, "
+  "record results in state.json, write handoff.md). If waiting for user confirmation (intake, colour, style, or design_approval), "
+  "set state.json \"awaiting\" first; if externally blocked, set \"blocked\".")
 print(json.dumps({"decision": "block", "reason": reason}))
 PY

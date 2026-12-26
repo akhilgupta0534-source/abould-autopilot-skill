@@ -597,3 +597,77 @@ class UiMatchAndStackGateTests(unittest.TestCase):
             self.assertGreaterEqual(len(golden_doc.get("benchmarks", [])), 3)
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+    def test_release_readiness_audits_catch_defects_and_pass_clean_repo(self) -> None:
+        bad = tempfile.mkdtemp(prefix="abould_audit_bad_")
+        good = tempfile.mkdtemp(prefix="abould_audit_good_")
+        try:
+            # Bad repo: broken firestore rules, unwired firebase, stub echo, no offline/empty/timeout, bad RLS, no README/.env.example
+            os.makedirs(os.path.join(bad, "lib"), exist_ok=True)
+            os.makedirs(os.path.join(bad, "functions"), exist_ok=True)
+            os.makedirs(os.path.join(bad, "supabase", "migrations"), exist_ok=True)
+            with open(os.path.join(bad, "pubspec.yaml"), "w", encoding="utf-8") as fh:
+                fh.write("name: bad_app\ndependencies:\n  cloud_firestore: ^5.0.0\n")
+            with open(os.path.join(bad, "lib", "main.dart"), "w", encoding="utf-8") as fh:
+                fh.write("final items = [1, 2];\nfinal ui = ListView(children: []);\nFuture<void> load() => fetch('/api');\n")
+            with open(os.path.join(bad, "functions", "index.js"), "w", encoding="utf-8") as fh:
+                fh.write('const k = process.env.AI_KEY;\nconst out = apiKey ? "Received: " + msg : "mock";\nconst nextBillingDate = "Sep 30, 2026";\n')
+            with open(os.path.join(bad, "firestore.rules"), "w", encoding="utf-8") as fh:
+                fh.write("rules_version = '2';\nservice cloud.firestore {\n  match /users/{uid} {\n    allow read, write: if request.auth.uid == uid;\n  }\n  match /ai/{id} {\n    allow read: if request.resource.data.userId == request.auth.uid;\n  }\n}\n")
+            with open(os.path.join(bad, "supabase", "migrations", "001.sql"), "w", encoding="utf-8") as fh:
+                fh.write("CREATE TABLE public.items (id uuid primary key);\nCREATE POLICY p_all ON public.items USING (true);\n")
+
+            bad_proc = subprocess.run([sys.executable, os.path.join(GATES_DIR, "check_native_tools.py"), "--repo", bad], capture_output=True, text=True)
+            bad_doc = json.loads(bad_proc.stdout)
+            bad_map = {c["name"]: c for c in bad_doc["checks"]}
+            self.assertFalse(bad_doc["pass"])
+            self.assertFalse(bad_map["firestore_rules_audit"]["ok"])
+            self.assertFalse(bad_map["backend_wiring_audit"]["ok"])
+            self.assertFalse(bad_map["stub_handler_audit"]["ok"])
+            self.assertFalse(bad_map["env_and_readme_audit"]["ok"])
+            self.assertFalse(bad_map["offline_readiness_audit"]["ok"])
+            self.assertFalse(bad_map["empty_state_audit"]["ok"])
+            self.assertFalse(bad_map["slow_network_audit"]["ok"])
+            self.assertFalse(bad_map["supabase_rls_audit"]["ok"])
+            self.assertFalse(bad_map["git_repo_audit"]["ok"])
+            self.assertFalse(bad_map["error_boundary_audit"]["ok"])
+            self.assertFalse(bad_map["hardcoded_billing_date_audit"]["ok"])
+            self.assertFalse(bad_map["motion_animation_audit"]["ok"])
+
+            # Good repo: clean rules, wired deps, offline/empty/timeout UI, RLS, README + .env.example, git, error boundary
+            os.makedirs(os.path.join(good, ".git"), exist_ok=True)
+            os.makedirs(os.path.join(good, "lib"), exist_ok=True)
+            os.makedirs(os.path.join(good, "supabase", "migrations"), exist_ok=True)
+            with open(os.path.join(good, "README.md"), "w", encoding="utf-8") as fh:
+                fh.write("# Good App\n")
+            with open(os.path.join(good, ".env.example"), "w", encoding="utf-8") as fh:
+                fh.write("API_URL=\n")
+            with open(os.path.join(good, "lib", "main.dart"), "w", encoding="utf-8") as fh:
+                fh.write("""
+import 'dart:io';
+Future<void> load() async {
+  try {
+    final res = await http.get(url).timeout(const Duration(seconds: 12));
+  } on SocketException {
+    // You're offline. Check your connection and try again.
+  }
+}
+// No items yet — Retry
+final isEmpty = items.isEmpty;
+final list = ListView(children: []);
+void initErrors() { FlutterError.onError = (d) {}; }
+final motion = AnimatedOpacity(opacity: MediaQuery.disableAnimationsOf(ctx) ? 1 : 0.9, duration: const Duration(milliseconds: 220), child: const SizedBox());
+""")
+            with open(os.path.join(good, "firestore.rules"), "w", encoding="utf-8") as fh:
+                fh.write("rules_version = '2';\nservice cloud.firestore {\n  match /users/{uid} {\n    allow read: if request.auth.uid == uid;\n    allow update: if request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plan', 'role']);\n  }\n}\n")
+            with open(os.path.join(good, "supabase", "migrations", "001.sql"), "w", encoding="utf-8") as fh:
+                fh.write("CREATE TABLE public.items (id uuid primary key, owner_id uuid);\nALTER TABLE public.items ENABLE ROW LEVEL SECURITY;\nCREATE POLICY p_own ON public.items USING (auth.uid() = owner_id);\n")
+
+            good_proc = subprocess.run([sys.executable, os.path.join(GATES_DIR, "check_native_tools.py"), "--repo", good], capture_output=True, text=True)
+            good_doc = json.loads(good_proc.stdout)
+            good_map = {c["name"]: c for c in good_doc["checks"]}
+            for name in ("firestore_rules_audit", "backend_wiring_audit", "stub_handler_audit", "env_and_readme_audit", "offline_readiness_audit", "empty_state_audit", "slow_network_audit", "supabase_rls_audit", "git_repo_audit", "error_boundary_audit", "hardcoded_billing_date_audit", "motion_animation_audit"):
+                self.assertTrue(good_map[name]["ok"], f"{name} failed: {good_map[name]['detail']}")
+        finally:
+            shutil.rmtree(bad, ignore_errors=True)
+            shutil.rmtree(good, ignore_errors=True)

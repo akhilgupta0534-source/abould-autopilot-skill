@@ -348,15 +348,23 @@ export function createBoardServer(runsDir = path.join(PROJECT_ROOT, "runs")): ht
         sendJson(res, 404, { error: "Run not found" });
         return;
       }
-      fs.writeFileSync(path.join(runDir, "APPROVED"), new Date().toISOString(), "utf-8");
       try {
         const st = loadState(runDir);
+        const waiting = st.awaiting_human;
+        const sentinel =
+          waiting === "requirements"
+            ? "REQUIREMENTS_DONE"
+            : waiting === "design_approval"
+              ? "DESIGN_APPROVED"
+              : "APPROVED";
+        fs.writeFileSync(path.join(runDir, sentinel), new Date().toISOString(), "utf-8");
         st.awaiting_human = null;
         saveState(runDir, st);
+        sendJson(res, 200, { ok: true, runId, sentinel });
       } catch {
-        // ignore if state not ready
+        fs.writeFileSync(path.join(runDir, "APPROVED"), new Date().toISOString(), "utf-8");
+        sendJson(res, 200, { ok: true, runId, sentinel: "APPROVED" });
       }
-      sendJson(res, 200, { ok: true, runId });
       return;
     }
 

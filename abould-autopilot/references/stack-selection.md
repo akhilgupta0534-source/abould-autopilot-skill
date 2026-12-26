@@ -1,6 +1,6 @@
 # STACK stage (right after PLAN, before REQUIREMENTS)
 
-Goal: pick the best tech stack and architecture for THIS product from the PRD, write it down with reasons, and hand it to REQUIREMENTS (which keys to ask for) and the Architect (what to scaffold and which contracts to write). Decide on your own; do not ask the owner. Record every choice and its reason in `<run>/stack.md`.
+Goal: propose the best tech stack and architecture for THIS product from the PRD, write it down with reasons, and hand it to REQUIREMENTS (which keys to check) and **Gate 1 (`APPROVE`) for user confirmation** before the Architect scaffolds or writes contracts. Record every choice, alternative, and reason in `<run>/stack.md`.
 
 ## 1. Read the product signals
 From `prd.md` + `plan.md`, score each signal yes / no / unclear:

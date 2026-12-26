@@ -33,8 +33,12 @@ budget:
   max_parallel_testers: 2
   max_usd_per_run: 40
 
+# Minutes to wait at each confirmation gate before auto-proceeding with recommended defaults (0 = wait forever)
+ask_timeout_min: 15
+
 human_checkpoints:
   - plan
+  - design
   - release
 
 demo_mode:

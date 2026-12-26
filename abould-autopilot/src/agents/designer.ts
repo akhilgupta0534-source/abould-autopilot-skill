@@ -50,7 +50,7 @@ export async function runColourOptions(rootDir: string, runDir: string, config: 
     cwd: runDir,
     readPaths: [path.join(runDir, "prd.md"), path.join(runDir, "plan.md")],
     writePaths: [path.join(designDir, "colour-options.json"), path.join(designDir, "colour-options.md")],
-    systemPrompt: `Act as the agent in ${researcherAgent}. Never ask questions.`,
+    systemPrompt: `Act as the agent in ${researcherAgent}. Return 6 well-reasoned colour theme options for the user to confirm.`,
   };
   const prompt = [
     `Read ${path.join(runDir, "prd.md")} and ${path.join(runDir, "plan.md")}. Research and return exactly 6 colour themes.`,
@@ -154,7 +154,7 @@ export async function runDesigner(
     : config.demo_mode?.enabled ? (config.demo_mode.preset_style ?? "bento") : "bento";
 
   const prompt = [
-    `Run the design module non-interactively. Owner pick in ${choicePath(runDir)} (colour "${choice.colour}", style "${choice.style}"); resolved primary: "${colour}", style: "${style}".`,
+    `Build the confirmed design theme/style. Owner pick in ${choicePath(runDir)} (colour "${choice.colour}", style "${choice.style}"); resolved primary: "${colour}", style: "${style}".`,
     config.stack ? `Target stack: ${formatStackSummary(config.stack)}.` : "",
     `Input: ${path.join(runDir, "prd.md")} and ${path.join(runDir, "plan.md")}.`,
     `Figma is optional. If Figma tools are present use them; otherwise draw self-contained ${path.join(designDir, "preview")}/<slug>.html screens and ${path.join(designDir, "preview", "index.html")}.`,

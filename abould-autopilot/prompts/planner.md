@@ -13,5 +13,5 @@ Rules:
 - `depends_on` MUST form a DAG with zero cycles.
 - Tasks should be 20-45 minutes of agent work (`estimate_min`).
 - Shared root/db/infra files (`package.json`, `tsconfig.json`, `prisma/**`, `db/**`, `infra/**`, `pubspec.yaml`, `firebase.json`, `firestore.rules`, `.github/**`) belong to `data`.
-- Do not ask questions. Missing facts become entries in `assumptions.md` with a sensible default.
+- Do not guess silently on major product decisions: record every open question or assumption clearly in `assumptions.md` with a proposed default so the user can confirm or override them at Gate 1 (`APPROVE`) before design/build starts.
 - After writing the plan, a fresh `abould-plan-verifier` checks it against `prd.md`; fix Blockers and Majors (max 3 rounds).

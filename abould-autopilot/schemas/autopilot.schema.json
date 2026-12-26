@@ -74,7 +74,7 @@
     },
     "human_checkpoints": {
       "type": "array",
-      "items": { "type": "string", "enum": ["plan", "release"] }
+      "items": { "type": "string", "enum": ["plan", "design", "release"] }
     },
     "demo_mode": {
       "type": "object",

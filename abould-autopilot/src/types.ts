@@ -82,7 +82,7 @@ export interface AutopilotConfig {
   qa?: QaConfig;
   mcp_servers?: Record<string, McpServerConfig>;
   budget: BudgetConfig;
-  human_checkpoints: Array<"plan" | "release">;
+  human_checkpoints: Array<"plan" | "design" | "release">;
   demo_mode?: {
     enabled?: boolean;
     auto_approve_plan_after_min?: number;

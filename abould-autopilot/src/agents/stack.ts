@@ -35,7 +35,7 @@ export async function runStackSelector(
   };
   const prompt = [
     `Read ${path.join(runDir, "prd.md")}, ${path.join(runDir, "plan.md")} and ${path.join(runDir, "tasks.json")}.`,
-    `Pick the best stack and architecture shape for this product and write ${path.join(runDir, "stack.json")} and ${path.join(runDir, "stack.md")} exactly as the STACK SELECTION RULES describe. Decide on your own; do not ask anyone.`,
+    `Propose the best stack and architecture shape for this product and write ${path.join(runDir, "stack.json")} and ${path.join(runDir, "stack.md")} exactly as the STACK SELECTION RULES describe, with clear reasons and alternatives for user confirmation at Gate 1.`,
     Object.keys(effectiveOverride).length > 0 ? `The owner fixed these layers, keep them: ${JSON.stringify(effectiveOverride)}` : "",
     gateFeedback ? `Fix these gate_stack.py failures:\n${gateFeedback}` : "",
   ].filter(Boolean).join("\n\n");
@@ -84,7 +84,7 @@ export async function runRequirementsLister(
   const prompt = [
     `Read ${path.join(runDir, "stack.json")}, ${path.join(runDir, "prd.md")} and ${path.join(runDir, "plan.md")}.`,
     config.required_env_keys?.length ? `Always include these required env keys in requirements.json: ${config.required_env_keys.join(", ")}.` : "",
-    `Write ${path.join(runDir, "requirements.json")} as REQUIREMENTS RULES section 1 describes. Only list what this stack and PRD really need. Do not ask anyone; the orchestrator asks the owner once.`,
+    `Write ${path.join(runDir, "requirements.json")} as REQUIREMENTS RULES section 1 describes. Only list what this stack and PRD really need; the orchestrator will stop and confirm this list with the user at Gate 1.`,
   ].filter(Boolean).join("\n\n");
 
   return invokeAgent(config.execution_mode, spec, prompt, {

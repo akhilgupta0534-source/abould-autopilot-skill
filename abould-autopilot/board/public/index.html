@@ -767,7 +767,7 @@
         <textarea id="launchPrd" rows="4" placeholder="- R1: Student auth&#10;- R2: Menu catalog..."></textarea>
       </div>
       <div class="actions" style="justify-content:flex-end;">
-        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;"><input type="checkbox" id="launchAutoApprove" checked /> Auto-approve plan</label>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;"><input type="checkbox" id="launchAutoApprove" /> Auto-approve gates (skip confirmations)</label>
         <button id="submitLaunchBtn" class="primary">Start Autopilot</button>
       </div>
     </div>
@@ -787,7 +787,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
-    const STAGES = ["INTAKE", "PLAN", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE"];
+    const STAGES = ["INTAKE", "PLAN", "STACK", "REQUIREMENTS", "APPROVE", "DESIGN_CONTRACT", "BUILD", "INTEGRATE", "TEST", "FIX", "RELEASE"];
     const AGENT_META = {
       planner:    { tier: "opus",          mcp: [],                      wt: "runDir",       port: "—",    desc: "Decomposes PRD R1..Rn into plan.md & non-overlapping tasks DAG" },
       designer:   { tier: "skill-default", mcp: ["figma"],               wt: "design/",      port: "—",    desc: "Runs abould-design tokens, screens & visual/UX judge (3.7+)" },
@@ -1304,20 +1304,34 @@
 
       // Needs Attention Banner
       const attn = document.getElementById("attentionBanner");
-      if (st?.awaiting_human === "plan_approval") {
+      const canApprove = Boolean(st && ["requirements", "plan_approval", "design_approval"].includes(st.awaiting_human));
+      const approveBtn = document.getElementById("approveBtn");
+      if (st?.awaiting_human === "requirements") {
+        attn.className = "attention";
+        attn.innerHTML = `<div class="attention-left"><span class="badge warn">ACTION</span><div><div class="attention-title">Requirements &amp; Design Choice Gate</div><div class="attention-desc">Review requirements-ask.md (env keys, stack, colour theme &amp; style), or continue with recommended defaults.</div></div></div><button class="approve" onclick="document.getElementById('approveBtn').click()">Confirm &amp; Continue</button>`;
+        approveBtn.textContent = "Confirm Choices";
+      } else if (st?.awaiting_human === "plan_approval") {
         attn.className = "attention";
         attn.innerHTML = `<div class="attention-left"><span class="badge warn">ACTION</span><div><div class="attention-title">Plan Approval Checkpoint</div><div class="attention-desc">${tasks.length} tasks passed gate_plan.py and await your approval to begin Design &amp; Contract.</div></div></div><button class="approve" onclick="document.getElementById('approveBtn').click()">Approve Plan</button>`;
+        approveBtn.textContent = "Approve Plan";
+      } else if (st?.awaiting_human === "design_approval") {
+        attn.className = "attention";
+        attn.innerHTML = `<div class="attention-left"><span class="badge warn">ACTION</span><div><div class="attention-title">Design Approval Checkpoint</div><div class="attention-desc">Complete design passed gate_design.py. Review design/preview/index.html &amp; handoff.md before BUILD starts.</div></div></div><button class="approve" onclick="document.getElementById('approveBtn').click()">Approve Design</button>`;
+        approveBtn.textContent = "Approve Design";
       } else if (st?.awaiting_human === "release_approval") {
         attn.className = "attention release";
         attn.innerHTML = `<div class="attention-left"><span class="badge ok">READY</span><div><div class="attention-title">Release Approval Checkpoint</div><div class="attention-desc">QA verified P0 100% pass with 0 open Critical/High defects. Review qa/report &amp; sign off.</div></div></div><button class="approve" onclick="document.getElementById('releaseBtn').click()">Sign-Off Release</button>`;
+        approveBtn.textContent = "Approve Plan";
       } else if (parkedCount > 0) {
         attn.className = "attention";
         attn.innerHTML = `<div class="attention-left"><span class="badge bad">PARKED</span><div><div class="attention-title">${parkedCount} Task(s) Parked After Gate Failure</div><div class="attention-desc">Inspect gate diagnostics, fix or re-queue in All Tasks to resume integration.</div></div></div><button class="warn" onclick="switchTab('tasks')">Review Parked Tasks</button>`;
+        approveBtn.textContent = "Approve Plan";
       } else {
         attn.className = "hidden";
+        approveBtn.textContent = "Approve Plan";
       }
 
-      document.getElementById("approveBtn").disabled = !(st && st.awaiting_human === "plan_approval");
+      approveBtn.disabled = !canApprove;
       document.getElementById("releaseBtn").disabled = !(st && st.awaiting_human === "release_approval");
       document.getElementById("resumeBtn").disabled = !(st && ["STOPPED", "FAILED"].includes(st.stage));
       document.getElementById("stopBtn").disabled = !(st && !["RELEASE", "STOPPED", "FAILED"].includes(st.stage));
@@ -1511,8 +1525,14 @@
     });
 
     document.getElementById("approveBtn").addEventListener("click", async () => {
-      await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/approve`, { method: "POST" });
-      showToast("Plan approved");
+      const resp = await fetch(`/api/runs/${encodeURIComponent(currentRunId)}/approve`, { method: "POST" });
+      const data = await resp.json().catch(() => ({}));
+      const msg = data.sentinel === "DESIGN_APPROVED"
+        ? "Design approved"
+        : data.sentinel === "REQUIREMENTS_DONE"
+          ? "Requirements & design choices confirmed"
+          : "Plan approved";
+      showToast(msg);
       await selectRun(currentRunId);
     });
     document.getElementById("releaseBtn").addEventListener("click", async () => {

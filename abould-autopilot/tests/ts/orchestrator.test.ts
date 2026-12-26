@@ -28,7 +28,7 @@ test("loadConfig parses autopilot.yaml.example with real cli default and demo_mo
   assert.deepEqual(cfg.stack?.platforms, ["web", "backend"]);
   assert.equal(cfg.budget.max_parallel_dev_agents, 3);
   assert.equal(cfg.budget.max_fix_loops_per_bug, 3);
-  assert.deepEqual(cfg.human_checkpoints, ["plan", "release"]);
+  assert.deepEqual(cfg.human_checkpoints, ["plan", "design", "release"]);
 });
 
 test("CLI args pass systemPrompt, permission-mode, normalized MCP tools, and --mcp-config", () => {

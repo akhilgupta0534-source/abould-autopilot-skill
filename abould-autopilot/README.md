@@ -30,7 +30,7 @@
 
 ## Architecture & State Machine
 
-At most **two human checkpoints** exist in the entire pipeline (**Plan Approval** and **Release Approval**). Once approved, Design (`abould-design`) and Contract (`Architect`) execute in parallel, followed by 3 isolated dev worktrees (`frontend`, `backend`, `data`) executing dependency-ready task cards concurrently.
+At most **four human confirmation gates** protect every run (**PRD/Plan/Stack & Keys**, **Design Theme & Style**, **Complete Design Approval before `BUILD`**, and **Release Approval**). Only skip them when the user explicitly opts in with `--auto-approve`. After Gates 1–3 are confirmed, 3 isolated dev worktrees (`frontend`, `backend`, `data`) execute dependency-ready task cards concurrently.
 
 ```mermaid
 flowchart TD
@@ -82,8 +82,8 @@ npm run typecheck
 # 3. Start the Live Telemetry Board (http://127.0.0.1:3400)
 npm run board
 
-# 4. In another terminal, run a real Autopilot build (or pass --mode mock for a dry run)
-npm run autopilot -- --config autopilot.yaml.example --prd examples/canteen-prd.md --mode mock --auto-approve
+# 4. In another terminal, run an interactive Autopilot build (waits at confirmation gates; pass --auto-approve only to skip)
+npm run autopilot -- --config autopilot.yaml.example --prd examples/canteen-prd.md --mode mock
 ```
 
 To install `abould-autopilot` as a Claude Code / Antigravity skill and register its subagents:

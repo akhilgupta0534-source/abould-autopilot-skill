@@ -1,6 +1,6 @@
-# REQUIREMENTS stage (right after STACK, the only time the owner is asked)
+# REQUIREMENTS stage (right after STACK)
 
-Goal: find out, once, everything the build needs from the owner (API keys, accounts, services, files), get it all in one go, then run the rest of the pipeline without stopping.
+Goal: find out everything the build needs from the owner (API keys, accounts, services, files) and get missing items resolved before proceeding. After this stage, you still pause at the **PRD/Plan/Stack approval gate**, **design theme/style selection**, and **complete design approval** before `BUILD`.
 
 ## 1. Build the list
 Start from `stack.json.services_needing_keys` (written by the STACK stage), then read `prd.md`, `plan.md` and `tasks.json` and list every other outside thing the app needs to build, run and be tested locally. Look for:
@@ -26,9 +26,9 @@ Run `python3 -I gates/check_requirements.py <run>/requirements.json --env .env`.
 ## 3. Ask once, all together
 If anything `required` is missing, send ONE message (chat/terminal, plus the `human_wait` notification) listing every missing item with why it is needed and where to get it. Tell the owner to put keys in the project's `.env` file (or the shell env), **never paste keys in chat or any message**. Also say which items can be skipped and will be mocked. Set `state.awaiting_human = "requirements"` and wait.
 
-When the owner says done (or "skip X"): re-run the check. Items still missing with `fallback: mock` are mocked and listed under "Not live yet" in the final report; items with `fallback: none` that are still missing are dropped from scope with a note. Then clear `awaiting_human` and continue to DESIGN || CONTRACT without asking anything else.
+When the owner says done (or "skip X"): re-run the check. Items still missing with `fallback: mock` are mocked and listed under "Not live yet" in the final report; items with `fallback: none` that are still missing are dropped from scope with a note. Then clear `awaiting_human` and move to `APPROVE` (wait for explicit confirmation of the PRD, plan, stack, and design theme/style choice before generating full screens).
 
-If nothing is missing, do not ask at all; go straight on.
+Even if no keys are missing, do not skip confirmation: proceed to `APPROVE` (Gate 1) and wait for the user to confirm the PRD, plan, tech stack, and design theme/style choice before generating full screens.
 
 ## Rules
 - Test / sandbox keys only. If a key looks live (`sk_live_`, `rzp_live_`), stop and ask for a test key.

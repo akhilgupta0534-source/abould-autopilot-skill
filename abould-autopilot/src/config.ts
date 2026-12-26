@@ -21,7 +21,7 @@ function stripInlineComment(line: string): string {
     const ch = line[i];
     if (ch === "'" && !inDouble) inSingle = !inSingle;
     else if (ch === '"' && !inSingle) inDouble = !inDouble;
-    else if (ch === "#" && !inSingle && !inDouble) {
+    else if (ch === "#" && !inSingle && !inDouble && (i === 0 || /\s/.test(line[i - 1]))) {
       return line.slice(0, i).trimEnd();
     }
   }
@@ -49,7 +49,11 @@ function parseScalar(raw: string): unknown {
     for (const pair of inner.split(",")) {
       const idx = pair.indexOf(":");
       if (idx !== -1) {
-        obj[pair.slice(0, idx).trim()] = parseScalar(pair.slice(idx + 1));
+        const rawKey = pair.slice(0, idx).trim();
+        const key = (rawKey.startsWith('"') && rawKey.endsWith('"')) || (rawKey.startsWith("'") && rawKey.endsWith("'"))
+          ? rawKey.slice(1, -1)
+          : rawKey;
+        obj[key] = parseScalar(pair.slice(idx + 1));
       }
     }
     return obj;
@@ -161,8 +165,14 @@ export function loadConfig(configPath: string, overrides?: Partial<AutopilotConf
       colour: String((raw.design as Record<string, unknown> | undefined)?.colour ?? "ask"),
       style: String((raw.design as Record<string, unknown> | undefined)?.style ?? "ask"),
     },
-    ask_timeout_min: raw.ask_timeout_min === undefined ? 45 : Number(raw.ask_timeout_min),
-    stack: overrides?.stack ?? ((raw.stack as StackConfig | undefined) ?? undefined),
+    ask_timeout_min: (() => {
+      if (raw.ask_timeout_min === undefined || raw.ask_timeout_min === null || raw.ask_timeout_min === "") return 15;
+      const n = Number(raw.ask_timeout_min);
+      return Number.isFinite(n) && n >= 0 ? n : 15;
+    })(),
+    stack: overrides?.stack
+      ? { ...((raw.stack as StackConfig | undefined) ?? {}), ...overrides.stack }
+      : ((raw.stack as StackConfig | undefined) ?? undefined),
     stack_override: (raw.stack_override as Record<string, string> | undefined) ?? undefined,
     required_env_keys: Array.isArray(raw.required_env_keys)
       ? raw.required_env_keys.map((k) => String(k))
@@ -172,8 +182,8 @@ export function loadConfig(configPath: string, overrides?: Partial<AutopilotConf
     mcp_servers: (raw.mcp_servers as Record<string, McpServerConfig> | undefined) ?? undefined,
     budget,
     human_checkpoints: Array.isArray(raw.human_checkpoints)
-      ? (raw.human_checkpoints as Array<"plan" | "release">)
-      : ["plan", "release"],
+      ? (raw.human_checkpoints as Array<"plan" | "design" | "release">)
+      : ["plan", "design", "release"],
     demo_mode: (raw.demo_mode as AutopilotConfig["demo_mode"]) ?? { enabled: false },
     notify: (raw.notify as AutopilotConfig["notify"]) ?? {
       notify_on: ["human_wait", "bug", "stuck", "release_ready"],

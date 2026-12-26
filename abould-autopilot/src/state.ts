@@ -42,7 +42,7 @@ export function saveState(runDir: string, state: RunState): void {
   state.updated_at = new Date().toISOString();
   fs.mkdirSync(runDir, { recursive: true });
   const target = path.join(runDir, "state.json");
-  const tmp = path.join(runDir, "state.json.tmp");
+  const tmp = path.join(runDir, `state.json.${process.pid}.${Date.now()}.tmp`);
   fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf-8");
   fs.renameSync(tmp, target);
 }
